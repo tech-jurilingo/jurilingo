@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import BlogShareMenu from '@/components/BlogShareMenu';
 
 const normalizeSourceUrl = (value) => {
   const input = String(value || '').trim();
@@ -455,6 +456,12 @@ const BlogDetail = () => {
             <Eye size={20} />
             {blog.viewCount || 0} Views
           </div>
+
+          <BlogShareMenu
+            blogId={blog._id || blogId}
+            title={blog.title}
+            content={blog.content}
+          />
         </div>
 
         {/* Published blog content */}
