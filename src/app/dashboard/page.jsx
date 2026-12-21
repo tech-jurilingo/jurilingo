@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { User, RefreshCw, Users, UserCheck, Phone, Mail } from 'lucide-react';
 import Link from 'next/link';
 import TeamManagement from '@/components/TeamManagement';
+import AnnouncementManagement from '@/components/AnnouncementManagement';
 
 /**
  * UserDashboard
@@ -382,6 +383,9 @@ const UserDashboard = () => {
 
         {/* ADMIN ONLY: Team Management */}
         {isAdmin && <TeamManagement />}
+
+        {/* ADMIN ONLY: Announcement Management */}
+        {isAdmin && <AnnouncementManagement />}
 
         {/* Competitions Taken Part In */}
         <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">

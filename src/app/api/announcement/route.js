@@ -4,6 +4,10 @@ import dbConnect from "@/lib/db";
 import Announcement from "@/models/Announcement";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
+import { sanitizeAnnouncementInput } from "@/lib/announcementFiles";
+
+// Public visibility rule: legacy documents without a status are published.
+const PUBLIC_FILTER = { status: { $nin: ["draft", "unpublished"] } };
 
 // POST /api/announcement - Admin only
 export async function POST(request) {
@@ -22,91 +26,25 @@ export async function POST(request) {
       return adminCheck;
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
 
-    const {
-      title,
-      description,
-      type,
-      linkUrl,
-      buttonText,
-      imageUrl,
-      attachments,
-      isFeatured,
-    } = body;
+    const { data, error } = sanitizeAnnouncementInput(body);
 
-    if (!title || !title.trim()) {
+    if (error) {
       return NextResponse.json(
         {
           success: false,
-          message: "Announcement title is required",
+          message: error,
         },
         { status: 400 }
       );
-    }
-
-    // Validate URLs
-    const validWebUrl = (value) => {
-      if (!value) return true;
-
-      try {
-        const url = new URL(value);
-        return ["http:", "https:"].includes(url.protocol);
-      } catch {
-        return value.startsWith("/");
-      }
-    };
-
-    if (!validWebUrl(linkUrl) || !validWebUrl(imageUrl)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Please provide valid announcement URLs",
-        },
-        { status: 400 }
-      );
-    }
-
-    if (attachments && !Array.isArray(attachments)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Attachments must be an array",
-        },
-        { status: 400 }
-      );
-    }
-
-    if (attachments) {
-      for (const file of attachments) {
-        if (
-          !file ||
-          typeof file.name !== "string" ||
-          typeof file.url !== "string" ||
-          !validWebUrl(file.url)
-        ) {
-          return NextResponse.json(
-            {
-              success: false,
-              message: "Invalid attachment details",
-            },
-            { status: 400 }
-          );
-        }
-      }
     }
 
     await dbConnect();
 
     const announcement = await Announcement.create({
-      title: title.trim(),
-      description: description || "",
-      type: type || "General",
-      linkUrl: linkUrl || "",
-      buttonText: buttonText || "Read More",
-      imageUrl: imageUrl || "",
-      attachments: attachments || [],
-      isFeatured: Boolean(isFeatured),
+      ...data,
+      updatedAt: new Date(),
     });
 
     return NextResponse.json(
@@ -130,15 +68,35 @@ export async function POST(request) {
   }
 }
 
-// GET /api/announcement - Public
+// GET /api/announcement - Public (published only)
+// GET /api/announcement?scope=admin - Admin only (all statuses)
 export async function GET(request) {
   try {
-    await dbConnect();
-
     const { searchParams } = new URL(request.url);
     const limitParam = searchParams.get("limit");
+    const scope = searchParams.get("scope");
 
-    let query = Announcement.find().sort({ createdAt: -1 });
+    let filter = PUBLIC_FILTER;
+
+    if (scope === "admin") {
+      const authResult = await verifyToken(request);
+
+      if (authResult instanceof NextResponse) {
+        return authResult;
+      }
+
+      const adminCheck = verifyAdmin(authResult);
+
+      if (adminCheck) {
+        return adminCheck;
+      }
+
+      filter = {};
+    }
+
+    await dbConnect();
+
+    let query = Announcement.find(filter).sort({ createdAt: -1 });
 
     if (limitParam !== "all") {
       const limit = parseInt(limitParam, 10) || 10;
@@ -147,10 +105,15 @@ export async function GET(request) {
 
     const announcements = await query;
 
-    return NextResponse.json({
-      success: true,
-      announcements,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        announcements,
+      },
+      {
+        headers: { "Cache-Control": "no-store" },
+      }
+    );
   } catch (error) {
     console.error("Error fetching announcements:", error);
 

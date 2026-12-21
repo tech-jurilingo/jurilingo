@@ -10,6 +10,7 @@ import {
   Mic2,
   Trophy,
   ExternalLink,
+  Paperclip,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -190,7 +191,7 @@ const AnnouncementsList = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {announcements.map((announcement) => {
             const category =
-              announcement.category || 'General';
+              announcement.category || announcement.type || 'General';
 
             const config =
               categoryConfig[category] || categoryConfig.General;
@@ -268,6 +269,36 @@ const AnnouncementsList = () => {
                         Visit Link
                         <ExternalLink size={16} />
                       </Link>
+                    </div>
+                  )}
+
+                  {announcement.attachments?.length > 0 && (
+                    <div className="mt-5 pt-4 border-t border-gray-100">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">
+                        <Paperclip size={15} />
+                        Attachments
+                      </p>
+
+                      <ul className="space-y-1">
+                        {announcement.attachments.map((file, index) => (
+                          <li key={`${file.url}-${index}`}>
+                            <a
+                              href={file.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-2 text-blue-800 font-semibold hover:text-blue-600 break-all"
+                            >
+                              {file.name || 'Attachment'}
+                              {file.fileType && file.fileType !== 'link' && (
+                                <span className="text-xs font-normal text-gray-500">
+                                  {file.fileType}
+                                </span>
+                              )}
+                              <ExternalLink size={14} className="shrink-0" />
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
                 </div>

@@ -15,6 +15,13 @@ const AttachmentSchema = new mongoose.Schema(
       type: String,
       default: "link",
     },
+    // Optional: set only for files uploaded directly to MongoDB GridFS
+    fileId: {
+      type: String,
+    },
+    size: {
+      type: Number,
+    },
   },
   { _id: false }
 );
@@ -61,9 +68,21 @@ const AnnouncementSchema = new mongoose.Schema({
     default: false,
   },
 
+  // Publication status. Existing documents without this field are
+  // treated as "published" so legacy announcements remain visible.
+  status: {
+    type: String,
+    enum: ["published", "draft", "unpublished"],
+    default: "published",
+  },
+
   createdAt: {
     type: Date,
     default: Date.now,
+  },
+
+  updatedAt: {
+    type: Date,
   },
 });
 
