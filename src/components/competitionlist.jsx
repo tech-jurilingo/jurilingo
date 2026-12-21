@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Calendar, Users, Trash2, Pencil } from "lucide-react";
 import Link from "next/link";
 import { extractPlainText, formatEventDate } from "@/lib/eventUtils";
+import { resolveEventIsPaid } from "@/lib/paymentUtils";
 
 const CompetitionsList = () => {
   const [competitions, setCompetitions] = useState([]);
@@ -148,8 +149,10 @@ const CompetitionsList = () => {
                           </span>
                         </div>
 
-                        <span className="text-sm text-gray-600">
-                          Fee: ₹{comp.registrationFee ?? 0}
+                        <span className="text-sm font-semibold text-gray-600">
+                          {resolveEventIsPaid(comp)
+                            ? `Fee: ₹${comp.registrationFee}`
+                            : "Free"}
                         </span>
                       </div>
 

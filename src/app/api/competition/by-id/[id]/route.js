@@ -1,10 +1,29 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Competition from "@/models/Competition";
+import PaymentSubmission from "@/models/PaymentSubmission";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
 import { validateAndSanitizeEventInput } from "@/lib/eventUtils";
+import {
+  mergeRestrictedLinks,
+  resolveEventIsPaid,
+  toPublicEventObject,
+  validateUpiId,
+} from "@/lib/paymentUtils";
 import mongoose from "mongoose";
+
+async function getOptionalAuth(request) {
+  try {
+    const result = await verifyToken(request);
+    if (result && !(result instanceof NextResponse) && result.userId) {
+      return result;
+    }
+  } catch {
+    // Treat as anonymous visitor
+  }
+  return null;
+}
 
 // GET /api/competition/by-id/:id
 export async function GET(request, { params }) {
@@ -23,7 +42,11 @@ export async function GET(request, { params }) {
 
     await dbConnect();
 
+    const authUser = await getOptionalAuth(request);
+    const isAdminViewer = authUser?.role === "admin";
+
     const competition = await Competition.findById(id)
+      .select("+restrictedAccessLinks")
       .populate("participants", "name email")
       .populate("waitlist.user", "name email");
 
@@ -37,10 +60,44 @@ export async function GET(request, { params }) {
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      competition,
+    const publicEvent = toPublicEventObject(competition, {
+      includeRestrictedForAdmin: isAdminViewer,
+      isAdminViewer,
+      viewerUserId: authUser?.userId || null,
     });
+
+    // Attach ONLY the authenticated competitor's own latest payment submission summary
+    let userPayment = null;
+    if (authUser && !isAdminViewer) {
+      const latestPayment = await PaymentSubmission.findOne({
+        event: competition._id,
+        user: authUser.userId,
+      }).sort({ createdAt: -1 });
+
+      if (latestPayment) {
+        userPayment = {
+          _id: latestPayment._id,
+          registrationId: latestPayment.registrationId,
+          amount: latestPayment.amount,
+          utrNumber: latestPayment.utrNumber,
+          transactionDate: latestPayment.transactionDate,
+          status: latestPayment.status,
+          submittedAt: latestPayment.submittedAt || latestPayment.createdAt,
+          verifiedAt: latestPayment.verifiedAt,
+          rejectionReason: latestPayment.rejectionReason || "",
+          screenshotUrl: `/api/payment/screenshot/${latestPayment.screenshotFileId}`,
+        };
+      }
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        competition: publicEvent,
+        userPayment,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (error) {
     console.error("Error fetching event by id:", error);
     return NextResponse.json(
@@ -104,7 +161,9 @@ async function handleUpdate(request, { params }, { partial }) {
 
     await dbConnect();
 
-    const existing = await Competition.findById(competitionId);
+    const existing = await Competition.findById(competitionId).select(
+      "+restrictedAccessLinks"
+    );
     if (!existing) {
       return NextResponse.json(
         {
@@ -155,7 +214,62 @@ async function handleUpdate(request, { params }, { partial }) {
       );
     }
 
-    // Apply only validated event fields; preserve participants, waitlist, QR, etc.
+    // Cross-validate paid configuration on partial updates
+    const effectiveIsPaid =
+      typeof data.isPaid === "boolean" ? data.isPaid : resolveEventIsPaid(existing);
+    if (effectiveIsPaid) {
+      const effectiveFee =
+        data.registrationFee !== undefined
+          ? data.registrationFee
+          : existing.registrationFee;
+      const effectiveUpi =
+        data.upiId !== undefined ? data.upiId : existing.upiId;
+      const effectiveQr =
+        data.paymentQrImageUrl !== undefined
+          ? data.paymentQrImageUrl
+          : existing.paymentQrImageUrl;
+
+      if (!effectiveFee || Number(effectiveFee) <= 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Paid events must have a registration fee greater than ₹0",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!validateUpiId(effectiveUpi || "").valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Please provide a valid UPI ID for paid events",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!effectiveQr) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Please upload a UPI QR code image for paid events",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Merge newly extracted restricted links on partial updates
+    if (data._extractedRestrictedLinks) {
+      data.restrictedAccessLinks = mergeRestrictedLinks(
+        existing.restrictedAccessLinks || [],
+        data._extractedRestrictedLinks
+      );
+      delete data._extractedRestrictedLinks;
+    }
+
+    // Apply only validated event fields; preserve participants, waitlist, createdAt, etc.
     Object.assign(existing, data);
     await existing.save();
 
@@ -167,7 +281,11 @@ async function handleUpdate(request, { params }, { partial }) {
     return NextResponse.json({
       success: true,
       message: "Event updated successfully",
-      competition: existing,
+      competition: toPublicEventObject(existing, {
+        includeRestrictedForAdmin: true,
+        isAdminViewer: true,
+        viewerUserId: authResult.userId,
+      }),
     });
   } catch (error) {
     console.error("Error updating event:", error);

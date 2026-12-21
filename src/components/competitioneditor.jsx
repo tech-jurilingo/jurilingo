@@ -32,6 +32,12 @@ import {
   ArrowLeft,
   X,
   ExternalLink,
+  Upload,
+  Lock,
+  Plus,
+  Trash2,
+  QrCode,
+  ShieldCheck,
 } from 'lucide-react';
 
 import {
@@ -41,6 +47,11 @@ import {
   sanitizeEventHtml,
   toDateInputValue,
 } from '@/lib/eventUtils';
+import {
+  MAX_QR_SIZE,
+  resolveEventIsPaid,
+  validateUpiId,
+} from '@/lib/paymentUtils';
 
 const ToolbarButton = ({
   onClick,
@@ -91,7 +102,11 @@ const CompetitionEditor = ({ eventId = null }) => {
 
   const [formData, setFormData] = useState({
     title: '',
+    isPaid: false,
     registrationFee: '',
+    upiId: '',
+    paymentQrImageUrl: '',
+    paymentInstructions: '',
     startDate: '',
     endDate: '',
     registrationStartDate: '',
@@ -99,6 +114,15 @@ const CompetitionEditor = ({ eventId = null }) => {
     status: 'active',
     registrationOpen: true,
   });
+
+  const [restrictedLinks, setRestrictedLinks] = useState([]);
+  const [newProtectedLabel, setNewProtectedLabel] = useState('');
+  const [newProtectedUrl, setNewProtectedUrl] = useState('');
+  const [protectedLinkError, setProtectedLinkError] = useState('');
+
+  const [isUploadingQr, setIsUploadingQr] = useState(false);
+  const [qrUploadError, setQrUploadError] = useState('');
+  const qrFileInputRef = useRef(null);
 
   // Track original ISO dates in edit mode so untouched dates keep their stored timestamps
   const originalDatesRef = useRef({
@@ -247,12 +271,18 @@ const CompetitionEditor = ({ eventId = null }) => {
           },
         };
 
+        const paidFlag = resolveEventIsPaid(item);
+
         setFormData({
           title: item.title || '',
+          isPaid: paidFlag,
           registrationFee:
             item.registrationFee !== undefined && item.registrationFee !== null
               ? String(item.registrationFee)
               : '0',
+          upiId: item.upiId || '',
+          paymentQrImageUrl: item.paymentQrImageUrl || '',
+          paymentInstructions: item.paymentInstructions || '',
           startDate: startInput,
           endDate: endInput,
           registrationStartDate: regStartInput,
@@ -263,6 +293,15 @@ const CompetitionEditor = ({ eventId = null }) => {
               ? item.registrationOpen
               : true,
         });
+
+        setRestrictedLinks(
+          Array.isArray(item.restrictedAccessLinks)
+            ? item.restrictedAccessLinks.map((lnk) => ({
+                label: lnk.label || '',
+                url: lnk.url || '',
+              }))
+            : []
+        );
 
         setLoadedDescription(formatLegacyOrHtmlDescription(item.description || ''));
       } catch (err) {
@@ -421,6 +460,89 @@ const CompetitionEditor = ({ eventId = null }) => {
   };
 
   // --------------------------------------------------
+  // UPI QR CODE IMAGE UPLOAD
+  // --------------------------------------------------
+
+  const handleQrUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setQrUploadError('');
+
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      setQrUploadError('Only JPEG, PNG, and WebP images are allowed.');
+      event.target.value = '';
+      return;
+    }
+
+    if (file.size === 0 || file.size > MAX_QR_SIZE) {
+      setQrUploadError('QR code image must be under 2 MB.');
+      event.target.value = '';
+      return;
+    }
+
+    const uploadBody = new FormData();
+    uploadBody.append('image', file);
+
+    setIsUploadingQr(true);
+    try {
+      const response = await fetch('/api/competition/qr/upload', {
+        method: 'POST',
+        credentials: 'include',
+        body: uploadBody,
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !data?.imageUrl) {
+        setQrUploadError(data?.message || 'Unable to upload UPI QR code.');
+        return;
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        paymentQrImageUrl: data.imageUrl,
+      }));
+    } catch (err) {
+      console.error('QR upload error:', err);
+      setQrUploadError('Server error while uploading QR code.');
+    } finally {
+      setIsUploadingQr(false);
+      event.target.value = '';
+    }
+  };
+
+  // --------------------------------------------------
+  // PROTECTED ACCESS LINKS HANDLERS
+  // --------------------------------------------------
+
+  const handleAddProtectedLink = () => {
+    setProtectedLinkError('');
+    const safeUrl = normalizeSafeWebUrl(newProtectedUrl.trim());
+    if (!safeUrl) {
+      setProtectedLinkError(
+        'Please enter a valid http:// or https:// URL (e.g., Google Meet or Microsoft Forms link).'
+      );
+      return;
+    }
+
+    if (restrictedLinks.some((item) => item.url === safeUrl)) {
+      setProtectedLinkError('This access link has already been added.');
+      return;
+    }
+
+    const label = newProtectedLabel.trim() || 'Event Access Link';
+    setRestrictedLinks((prev) => [...prev, { label, url: safeUrl }]);
+    setNewProtectedLabel('');
+    setNewProtectedUrl('');
+  };
+
+  const handleRemoveProtectedLink = (index) => {
+    setRestrictedLinks((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  // --------------------------------------------------
   // RESOLVE DATE VALUE (preserve untouched timestamps when editing)
   // --------------------------------------------------
 
@@ -481,20 +603,44 @@ const CompetitionEditor = ({ eventId = null }) => {
       return;
     }
 
-    if (
-      formData.registrationFee !== '' &&
-      (!Number.isFinite(Number(formData.registrationFee)) ||
-        Number(formData.registrationFee) < 0)
-    ) {
-      setFormError('Registration fee must be a valid non-negative amount.');
-      return;
+    // Validate paid-event UPI configuration before publishing
+    if (formData.isPaid) {
+      const numericFee = Number(formData.registrationFee);
+      if (!Number.isFinite(numericFee) || numericFee <= 0) {
+        setFormError(
+          'Paid events must have a registration fee greater than ₹0.'
+        );
+        return;
+      }
+
+      if (!validateUpiId(formData.upiId).valid) {
+        setFormError(
+          'Please enter a valid UPI ID (e.g., yourname@ybl) for paid events.'
+        );
+        return;
+      }
+
+      if (!formData.paymentQrImageUrl.trim()) {
+        setFormError(
+          'Please upload a UPI QR code image before publishing a paid event.'
+        );
+        return;
+      }
     }
 
     const payload = {
       title: formData.title.trim(),
       description: sanitizedHtml,
-      registrationFee:
-        formData.registrationFee !== '' ? Number(formData.registrationFee) : 0,
+      isPaid: formData.isPaid,
+      registrationFee: formData.isPaid ? Number(formData.registrationFee) : 0,
+      upiId: formData.isPaid ? formData.upiId.trim() : '',
+      paymentQrImageUrl: formData.isPaid
+        ? formData.paymentQrImageUrl.trim()
+        : '',
+      paymentInstructions: formData.isPaid
+        ? formData.paymentInstructions.trim()
+        : '',
+      restrictedAccessLinks: restrictedLinks,
       startDate: resolveDatePayloadValue('startDate'),
       endDate: resolveDatePayloadValue('endDate'),
       registrationStartDate: resolveDatePayloadValue('registrationStartDate'),
@@ -979,38 +1125,320 @@ const CompetitionEditor = ({ eventId = null }) => {
               </div>
 
               <p className="text-xs text-gray-500 mt-2">
-                Use the toolbar to format text and insert external links (Google
-                Meet, Microsoft Forms, Google Forms, registration pages, or
-                event resources). Links open safely in a new tab.
+                Use the toolbar for public formatting and safe public reference
+                links. Restricted meeting or registration links (Google Meet,
+                Microsoft Forms, Google Forms, Zoom, Teams) are automatically
+                protected and unlocked only after verification — add them in the
+                Protected Event Access Links section below.
               </p>
             </div>
 
-            {/* REGISTRATION FEE */}
+            {/* PROTECTED EVENT ACCESS LINKS (SERVER-GATED) */}
 
-            <div>
-              <label
-                htmlFor="event-registrationFee"
-                className="block text-sm font-bold text-gray-700 mb-2"
-              >
-                Registration Fee (INR)
-              </label>
+            <div className="p-6 rounded-xl bg-[#F5F5F0] border border-gray-200 space-y-4">
+              <div className="flex items-start gap-3">
+                <Lock size={20} className="text-[#005F63] mt-0.5 shrink-0" />
+                <div>
+                  <h2 className="text-lg font-bold font-serif text-[#005F63]">
+                    Protected Event Access Links
+                  </h2>
+                  <p className="text-xs text-gray-600 mt-1">
+                    Add Google Meet, Microsoft Forms, Google Forms, Zoom, or
+                    other restricted links here. These URLs are never exposed on
+                    public pages or APIs and unlock only after payment
+                    verification (paid events) or registration approval (free
+                    events).
+                  </p>
+                </div>
+              </div>
 
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500 text-sm">
-                  INR
+              {restrictedLinks.length > 0 && (
+                <div className="space-y-2">
+                  {restrictedLinks.map((lnk, idx) => (
+                    <div
+                      key={`${lnk.url}-${idx}`}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white px-4 py-3 rounded-lg border border-gray-200"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#002B36]">
+                          {lnk.label}
+                        </p>
+                        <p className="text-xs text-[#005F63] break-all">
+                          {lnk.url}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveProtectedLink(idx)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-md shrink-0 self-start sm:self-center"
+                      >
+                        <Trash2 size={14} />
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="protected-link-label"
+                    className="block text-xs font-semibold text-gray-700 mb-1"
+                  >
+                    Link Label
+                  </label>
+                  <input
+                    id="protected-link-label"
+                    type="text"
+                    placeholder="E.g., Join Google Meet / Submission Form"
+                    value={newProtectedLabel}
+                    onChange={(e) => setNewProtectedLabel(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-md focus:border-[#005F63] focus:outline-none"
+                  />
                 </div>
 
-                <input
-                  id="event-registrationFee"
-                  type="number"
-                  name="registrationFee"
-                  min="0"
-                  placeholder="0"
-                  value={formData.registrationFee}
-                  onChange={handleChange}
-                  className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-md text-gray-800 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none transition-all"
-                />
+                <div>
+                  <label
+                    htmlFor="protected-link-url"
+                    className="block text-xs font-semibold text-gray-700 mb-1"
+                  >
+                    Restricted Access URL
+                  </label>
+                  <input
+                    id="protected-link-url"
+                    type="text"
+                    placeholder="https://meet.google.com/... or https://forms.office.com/..."
+                    value={newProtectedUrl}
+                    onChange={(e) => {
+                      setNewProtectedUrl(e.target.value);
+                      if (protectedLinkError) setProtectedLinkError('');
+                    }}
+                    className="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-md focus:border-[#005F63] focus:outline-none"
+                  />
+                </div>
               </div>
+
+              {protectedLinkError && (
+                <p className="text-xs text-red-600 font-medium">
+                  {protectedLinkError}
+                </p>
+              )}
+
+              <div>
+                <button
+                  type="button"
+                  onClick={handleAddProtectedLink}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#005F63] hover:bg-[#004a4d] rounded-md transition-colors"
+                >
+                  <Plus size={16} />
+                  Add Protected Link
+                </button>
+              </div>
+            </div>
+
+            {/* EVENT PRICING & MANUAL UPI PAYMENT CONFIGURATION */}
+
+            <div className="p-6 rounded-xl border border-gray-200 bg-white space-y-5">
+              <div className="flex items-start gap-3">
+                <QrCode size={20} className="text-[#005F63] mt-0.5 shrink-0" />
+                <div>
+                  <h2 className="text-lg font-bold font-serif text-[#005F63]">
+                    Registration Type &amp; Manual UPI Payment
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Choose whether this event is free or requires manual PhonePe
+                    / UPI payment verification by an administrator.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      isPaid: false,
+                      registrationFee: '0',
+                    }))
+                  }
+                  className={`px-5 py-2.5 rounded-lg text-sm font-bold border transition-all ${
+                    !formData.isPaid
+                      ? 'bg-[#005F63] text-white border-[#005F63] shadow-sm'
+                      : 'bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-100'
+                  }`}
+                >
+                  Free Event
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      isPaid: true,
+                    }))
+                  }
+                  className={`px-5 py-2.5 rounded-lg text-sm font-bold border transition-all ${
+                    formData.isPaid
+                      ? 'bg-[#005F63] text-white border-[#005F63] shadow-sm'
+                      : 'bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-100'
+                  }`}
+                >
+                  Paid Event (Manual UPI Verification)
+                </button>
+              </div>
+
+              {!formData.isPaid ? (
+                <p className="text-xs text-gray-600 bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex items-center gap-2">
+                  <ShieldCheck
+                    size={16}
+                    className="text-emerald-700 shrink-0"
+                  />
+                  Free events do not request payment details and follow the
+                  existing free registration approval workflow.
+                </p>
+              ) : (
+                <div className="space-y-5 pt-2 border-t border-gray-100">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label
+                        htmlFor="event-registrationFee"
+                        className="block text-sm font-bold text-gray-700 mb-2"
+                      >
+                        Registration Fee (INR){' '}
+                        <span className="text-red-500">*</span>
+                      </label>
+
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500 text-sm">
+                          ₹
+                        </div>
+
+                        <input
+                          id="event-registrationFee"
+                          type="number"
+                          name="registrationFee"
+                          min="1"
+                          step="1"
+                          placeholder="E.g., 250"
+                          value={formData.registrationFee}
+                          onChange={handleChange}
+                          required={formData.isPaid}
+                          className="w-full pl-9 pr-4 py-3 border border-gray-300 rounded-md text-gray-800 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none transition-all"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="event-upiId"
+                        className="block text-sm font-bold text-gray-700 mb-2"
+                      >
+                        UPI ID (PhonePe / UPI VPA){' '}
+                        <span className="text-red-500">*</span>
+                      </label>
+
+                      <input
+                        id="event-upiId"
+                        type="text"
+                        name="upiId"
+                        placeholder="E.g., yourname@ybl"
+                        value={formData.upiId}
+                        onChange={handleChange}
+                        required={formData.isPaid}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md text-gray-800 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  {/* UPI QR CODE UPLOAD */}
+
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-2">
+                      UPI QR Code Image <span className="text-red-500">*</span>
+                    </label>
+
+                    <div className="flex flex-col sm:flex-row items-start gap-5 p-4 rounded-lg bg-gray-50 border border-gray-200">
+                      {formData.paymentQrImageUrl ? (
+                        <div className="w-36 h-36 rounded-lg border border-gray-200 bg-white overflow-hidden flex items-center justify-center shrink-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={formData.paymentQrImageUrl}
+                            alt="Configured UPI QR Code"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-36 h-36 rounded-lg border-2 border-dashed border-gray-300 bg-white flex flex-col items-center justify-center text-gray-400 text-xs text-center p-2 shrink-0">
+                          <QrCode size={28} className="mb-1" />
+                          No QR uploaded
+                        </div>
+                      )}
+
+                      <div className="space-y-3 flex-1">
+                        <input
+                          ref={qrFileInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleQrUpload}
+                          className="hidden"
+                        />
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={isUploadingQr}
+                            onClick={() => qrFileInputRef.current?.click()}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold text-white bg-[#005F63] hover:bg-[#004a4d] disabled:opacity-50 transition-colors"
+                          >
+                            <Upload size={16} />
+                            {isUploadingQr
+                              ? 'Uploading QR...'
+                              : formData.paymentQrImageUrl
+                              ? 'Replace QR Code'
+                              : 'Upload PhonePe QR Code'}
+                          </button>
+                        </div>
+
+                        <p className="text-xs text-gray-500">
+                          Upload your personal PhonePe / UPI QR code image
+                          (JPEG, PNG, or WebP, max 2 MB). Existing QR images are
+                          preserved when editing unless replaced.
+                        </p>
+
+                        {qrUploadError && (
+                          <p className="text-xs text-red-600 font-medium">
+                            {qrUploadError}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* PAYMENT INSTRUCTIONS */}
+
+                  <div>
+                    <label
+                      htmlFor="event-paymentInstructions"
+                      className="block text-sm font-bold text-gray-700 mb-2"
+                    >
+                      Payment Instructions (Optional)
+                    </label>
+                    <textarea
+                      id="event-paymentInstructions"
+                      name="paymentInstructions"
+                      rows={3}
+                      maxLength={2000}
+                      placeholder="E.g., Scan the QR code using PhonePe or any UPI app, pay the exact registration fee, copy the 12-digit UTR number, and upload your payment screenshot below."
+                      value={formData.paymentInstructions}
+                      onChange={handleChange}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-md text-gray-800 text-sm focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* REGISTRATION PERIOD (DATE ONLY) */}

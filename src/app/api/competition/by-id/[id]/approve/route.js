@@ -3,6 +3,7 @@ import dbConnect from '@/lib/db';
 import Competition from '@/models/Competition';
 import { verifyToken } from '@/middlewares/auth';
 import { verifyAdmin } from '@/middlewares/verifyAdmin';
+import { toPublicEventObject } from '@/lib/paymentUtils';
 
 export async function POST(request, { params }) {
   try {
@@ -32,6 +33,7 @@ export async function POST(request, { params }) {
     await dbConnect();
 
     const competition = await Competition.findById(competitionId)
+      .select('+restrictedAccessLinks')
       .populate('waitlist.user', 'name email')
       .populate('participants', 'name email');
 
@@ -81,7 +83,11 @@ export async function POST(request, { params }) {
     return NextResponse.json({
       success: true,
       message: 'Participant approved successfully',
-      competition,
+      competition: toPublicEventObject(competition, {
+        includeRestrictedForAdmin: true,
+        isAdminViewer: true,
+        viewerUserId: authResult.userId,
+      }),
     });
   } catch (error) {
     console.error('Error approving participant:', error);

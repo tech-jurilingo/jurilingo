@@ -1,15 +1,25 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Competition from "@/models/Competition";
+import { toPublicEventObject } from "@/lib/paymentUtils";
 
 // GET /api/competition/active/
-export async function GET(request) {
+export async function GET() {
   try {
     await dbConnect();
 
-    const competitions = await Competition.find({
+    const rawCompetitions = await Competition.find({
       status: "active",
-    }).sort({ endDate: 1 });
+    })
+      .select("+restrictedAccessLinks")
+      .sort({ endDate: 1 });
+
+    const competitions = rawCompetitions.map((doc) =>
+      toPublicEventObject(doc, {
+        includeRestrictedForAdmin: false,
+        isAdminViewer: false,
+      })
+    );
 
     return NextResponse.json({
       success: true,

@@ -6,6 +6,11 @@ import { User, RefreshCw, Users, UserCheck, Phone, Mail } from 'lucide-react';
 import Link from 'next/link';
 import TeamManagement from '@/components/TeamManagement';
 import AnnouncementManagement from '@/components/AnnouncementManagement';
+import PaymentVerification from '@/components/PaymentVerification';
+import {
+  PENDING_VERIFICATION_NOTICE,
+  resolveEventIsPaid,
+} from '@/lib/paymentUtils';
 
 /**
  * UserDashboard
@@ -44,7 +49,7 @@ const UserDashboard = () => {
 
     try {
       // 1) Fetch user
-      const uRes = await fetch('/api/auth/me');
+      const uRes = await fetch('/api/auth/me', { credentials: 'include' });
 
       if (!uRes.ok) {
         setUser(null);
@@ -57,11 +62,11 @@ const UserDashboard = () => {
       setUser(uData);
       setLoadingUser(false);
 
-      // 2) Fetch competitions for this user
+      // 2) Fetch events for this user
       setLoadingComps(true);
 
       const url = `/api/competition/user/${uData._id}`;
-      const cRes = await fetch(url);
+      const cRes = await fetch(url, { credentials: 'include' });
 
       if (!cRes.ok) {
         const errBody = await cRes.json().catch(() => null);
@@ -381,6 +386,9 @@ const UserDashboard = () => {
           </div>
         )}
 
+        {/* ADMIN ONLY: Manual UPI Payment Verification */}
+        {isAdmin && <PaymentVerification />}
+
         {/* ADMIN ONLY: Team Management */}
         {isAdmin && <TeamManagement />}
 
@@ -419,45 +427,123 @@ const UserDashboard = () => {
             </div>
           ) : (
             <div className="divide-y">
-              {comps.map((c) => (
-                <div
-                  key={c._id}
-                  className="py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3"
-                >
-                  <div className="flex-1">
-                    <Link
-                      href={`/events/by-id/${c._id}`}
-                      className="text-md font-semibold text-[#002B36] hover:text-[#005F63]"
-                    >
-                      {c.title}
-                    </Link>
+              {comps.map((c) => {
+                const isPaidEvent = resolveEventIsPaid(c);
+                const payment = c.paymentSubmission || null;
+                const paymentBadgeMap = {
+                  'Pending Verification': {
+                    text: 'Payment: Pending Verification',
+                    cls: 'bg-amber-100 text-amber-900',
+                  },
+                  Paid: {
+                    text: 'Payment: Paid / Verified',
+                    cls: 'bg-emerald-100 text-emerald-800',
+                  },
+                  Rejected: {
+                    text: 'Payment: Rejected',
+                    cls: 'bg-red-100 text-red-800',
+                  },
+                };
+                const payBadge = payment?.status
+                  ? paymentBadgeMap[payment.status]
+                  : null;
 
-                    <div className="text-sm text-gray-600 mt-1">
-                      {formatDateShort(c.startDate)} —{' '}
-                      {formatDateShort(c.endDate)} • Fee: ₹
-                      {c.registrationFee ?? 0}
+                return (
+                  <div
+                    key={c._id}
+                    className="py-4 flex flex-col gap-3"
+                  >
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                      <div className="flex-1">
+                        <Link
+                          href={`/events/by-id/${c._id}`}
+                          className="text-md font-semibold text-[#002B36] hover:text-[#005F63]"
+                        >
+                          {c.title}
+                        </Link>
+
+                        <div className="text-sm text-gray-600 mt-1">
+                          {formatDateShort(c.startDate)} —{' '}
+                          {formatDateShort(c.endDate)} •{' '}
+                          {isPaidEvent
+                            ? `Fee: ₹${c.registrationFee}`
+                            : 'Free Event'}
+                        </div>
+
+                        {c.waitlistEntry?.appliedAt && (
+                          <div className="text-xs text-gray-500 mt-1">
+                            Applied: {formatDateTime(c.waitlistEntry.appliedAt)} •
+                            Status: {c.waitlistEntry.status}
+                          </div>
+                        )}
+
+                        {payment?.utrNumber && (
+                          <div className="text-xs text-gray-500 mt-1">
+                            UTR:{' '}
+                            <span className="font-mono font-semibold text-gray-700">
+                              {payment.utrNumber}
+                            </span>
+                            {payment.submittedAt &&
+                              ` • Submitted ${formatDateTime(payment.submittedAt)}`}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 mt-2 md:mt-0">
+                        {renderStatusBadge(c.userStatus)}
+
+                        {isPaidEvent && payBadge && (
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${payBadge.cls}`}
+                          >
+                            {payBadge.text}
+                          </span>
+                        )}
+
+                        {isPaidEvent &&
+                          !payment &&
+                          c.userStatus !== 'accepted' && (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
+                              Payment Required
+                            </span>
+                          )}
+
+                        <Link
+                          href={`/events/by-id/${c._id}`}
+                          className="px-3 py-1 text-sm bg-gray-100 rounded-md hover:bg-gray-200 font-medium text-[#005F63]"
+                        >
+                          {isPaidEvent && payment?.status === 'Rejected'
+                            ? 'Resubmit Payment'
+                            : isPaidEvent &&
+                              !payment &&
+                              c.userStatus !== 'accepted'
+                            ? 'Submit Payment'
+                            : 'View'}
+                        </Link>
+                      </div>
                     </div>
 
-                    {c.waitlistEntry?.appliedAt && (
-                      <div className="text-xs text-gray-500 mt-1">
-                        Applied: {formatDateTime(c.waitlistEntry.appliedAt)} •
-                        Status: {c.waitlistEntry.status}
+                    {isPaidEvent &&
+                      payment?.status === 'Pending Verification' && (
+                        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                          {PENDING_VERIFICATION_NOTICE}
+                        </div>
+                      )}
+
+                    {isPaidEvent && payment?.status === 'Rejected' && (
+                      <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
+                        <strong>Action required:</strong> Your payment
+                        verification was rejected
+                        {payment.rejectionReason
+                          ? ` (${payment.rejectionReason})`
+                          : ''}
+                        . Please open the event page to submit corrected UPI
+                        payment details.
                       </div>
                     )}
                   </div>
-
-                  <div className="flex items-center gap-3 mt-3 md:mt-0">
-                    {renderStatusBadge(c.userStatus)}
-
-                    <Link
-                      href={`/events/by-id/${c._id}`}
-                      className="px-3 py-1 text-sm bg-gray-100 rounded-md hover:bg-gray-200"
-                    >
-                      View
-                    </Link>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

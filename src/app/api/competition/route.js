@@ -4,6 +4,7 @@ import Competition from "@/models/Competition";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
 import { validateAndSanitizeEventInput } from "@/lib/eventUtils";
+import { toPublicEventObject } from "@/lib/paymentUtils";
 
 // POST /api/competition - Admin only
 export async function POST(request) {
@@ -46,7 +47,11 @@ export async function POST(request) {
       {
         success: true,
         message: "Event created successfully",
-        competition,
+        competition: toPublicEventObject(competition, {
+          includeRestrictedForAdmin: true,
+          isAdminViewer: true,
+          viewerUserId: authResult.userId,
+        }),
       },
       { status: 201 }
     );
@@ -62,14 +67,24 @@ export async function POST(request) {
   }
 }
 
-
 export async function GET() {
   try {
     await dbConnect();
 
-    const competitions = await Competition.find({
+    // Select restrictedAccessLinks ONLY internally to compute hasRestrictedLinks boolean,
+    // then strip every URL via toPublicEventObject before returning.
+    const rawCompetitions = await Competition.find({
       status: { $in: ["active", "inactive"] },
-    }).sort({ endDate: 1 });
+    })
+      .select("+restrictedAccessLinks")
+      .sort({ endDate: 1 });
+
+    const competitions = rawCompetitions.map((doc) =>
+      toPublicEventObject(doc, {
+        includeRestrictedForAdmin: false,
+        isAdminViewer: false,
+      })
+    );
 
     return NextResponse.json({
       success: true,

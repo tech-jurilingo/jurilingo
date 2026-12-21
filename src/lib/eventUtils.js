@@ -6,6 +6,14 @@
  * Next.js API routes (server) and React components (client).
  */
 
+import {
+  isValidQrImageUrl,
+  mergeRestrictedLinks,
+  separateRestrictedLinksFromHtml,
+  validateRestrictedAccessLinks,
+  validateUpiId,
+} from './paymentUtils.js';
+
 const ALLOWED_TAGS = new Set([
   'p',
   'br',
@@ -426,20 +434,119 @@ export function validateAndSanitizeEventInput(body, { partial = false } = {}) {
     data.description = sanitized;
   }
 
-  // Registration Fee
-  if (!partial || has('registrationFee')) {
-    if (
-      body.registrationFee === undefined ||
-      body.registrationFee === null ||
-      body.registrationFee === ''
-    ) {
-      data.registrationFee = 0;
-    } else {
-      const fee = Number(body.registrationFee);
-      if (!Number.isFinite(fee) || fee < 0) {
+  // Paid / Free configuration & manual UPI details
+  const hasIsPaid = has('isPaid');
+  const hasFee = has('registrationFee');
+
+  if (!partial || hasIsPaid || hasFee) {
+    const rawFee = body.registrationFee;
+    let parsedFee = 0;
+
+    if (rawFee !== undefined && rawFee !== null && rawFee !== '') {
+      parsedFee = Number(rawFee);
+      if (!Number.isFinite(parsedFee) || parsedFee < 0) {
         return { error: 'Registration fee must be a non-negative number' };
       }
-      data.registrationFee = fee;
+    }
+
+    const isPaid = hasIsPaid ? Boolean(body.isPaid) : parsedFee > 0;
+    data.isPaid = isPaid;
+    data.registrationFee = isPaid ? parsedFee : 0;
+
+    if (isPaid && data.registrationFee <= 0) {
+      return {
+        error: 'Paid events must have a registration fee greater than ₹0',
+      };
+    }
+  }
+
+  // UPI ID, QR image URL, and payment instructions
+  if (!partial || has('upiId') || has('isPaid')) {
+    const rawUpi = typeof body.upiId === 'string' ? body.upiId.trim() : '';
+    if (data.isPaid === true) {
+      const upiCheck = validateUpiId(rawUpi);
+      if (!upiCheck.valid) {
+        return {
+          error:
+            'Please provide a valid UPI ID (e.g., yourname@ybl) for paid events',
+        };
+      }
+      data.upiId = upiCheck.value;
+    } else if (data.isPaid === false) {
+      data.upiId = '';
+    } else if (has('upiId') && rawUpi) {
+      const upiCheck = validateUpiId(rawUpi);
+      if (!upiCheck.valid) {
+        return { error: 'Please provide a valid UPI ID (e.g., yourname@ybl)' };
+      }
+      data.upiId = upiCheck.value;
+    }
+  }
+
+  if (!partial || has('paymentQrImageUrl') || has('isPaid')) {
+    const rawQr =
+      typeof body.paymentQrImageUrl === 'string'
+        ? body.paymentQrImageUrl.trim()
+        : '';
+
+    if (rawQr && !isValidQrImageUrl(rawQr)) {
+      return { error: 'Invalid UPI QR code image URL' };
+    }
+
+    if (data.isPaid === true) {
+      if (!rawQr) {
+        return {
+          error: 'Please upload a UPI QR code image before publishing a paid event',
+        };
+      }
+      data.paymentQrImageUrl = rawQr;
+    } else if (data.isPaid === false) {
+      data.paymentQrImageUrl = '';
+    } else if (has('paymentQrImageUrl')) {
+      data.paymentQrImageUrl = rawQr;
+    }
+  }
+
+  if (!partial || has('paymentInstructions') || has('isPaid')) {
+    const rawInstructions =
+      typeof body.paymentInstructions === 'string'
+        ? body.paymentInstructions.trim()
+        : '';
+
+    if (rawInstructions.length > 2000) {
+      return { error: 'Payment instructions must not exceed 2000 characters' };
+    }
+
+    if (data.isPaid === false) {
+      data.paymentInstructions = '';
+    } else if (!partial || has('paymentInstructions')) {
+      data.paymentInstructions = rawInstructions;
+    }
+  }
+
+  // Protected event access links: validate explicit links and automatically separate
+  // any restricted URLs (Google Meet, MS Forms, Google Forms, etc.) from description
+  let extractedFromDescription = [];
+  if (data.description) {
+    const separated = separateRestrictedLinksFromHtml(data.description);
+    data.description = separated.cleanedHtml;
+    extractedFromDescription = separated.extractedLinks;
+  }
+
+  if (!partial || has('restrictedAccessLinks') || extractedFromDescription.length > 0) {
+    const explicitValidation = validateRestrictedAccessLinks(
+      has('restrictedAccessLinks') ? body.restrictedAccessLinks : []
+    );
+    if (explicitValidation.error) {
+      return { error: explicitValidation.error };
+    }
+    if (!partial || has('restrictedAccessLinks')) {
+      data.restrictedAccessLinks = mergeRestrictedLinks(
+        explicitValidation.links,
+        extractedFromDescription
+      );
+    } else if (extractedFromDescription.length > 0) {
+      data._extractedRestrictedLinks = extractedFromDescription;
     }
   }
 

@@ -2,20 +2,42 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Competition from "@/models/Competition";
+import PaymentSubmission from "@/models/PaymentSubmission";
+import { verifyToken } from "@/middlewares/auth";
+import { toPublicEventObject } from "@/lib/paymentUtils";
 import mongoose from "mongoose";
 
 export async function GET(request, { params }) {
   try {
-    await dbConnect();
+    // Authenticate requester and enforce ownership (self or admin only)
+    const authResult = await verifyToken(request);
+    if (authResult instanceof NextResponse) {
+      return authResult;
+    }
 
     const { userId } = await params;
-  
+
     if (!userId) {
-      console.error("Missing params.userId");
-      return NextResponse.json({ 
-        success: false, 
-        message: "userId missing in params" 
-      }, { status: 400 });
+      return NextResponse.json(
+        {
+          success: false,
+          message: "userId missing in params",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      authResult.role !== "admin" &&
+      String(authResult.userId) !== String(userId)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: cannot view another user's events",
+        },
+        { status: 403 }
+      );
     }
 
     // Validate if userId is a valid ObjectId
@@ -23,27 +45,63 @@ export async function GET(request, { params }) {
     if (mongoose.Types.ObjectId.isValid(userId)) {
       objId = new mongoose.Types.ObjectId(userId);
     } else {
-      return NextResponse.json({ 
-        success: false, 
-        message: "Invalid userId format" 
-      }, { status: 400 });
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid userId format",
+        },
+        { status: 400 }
+      );
     }
 
-    // Query for competitions where user is in participants OR waitlist
-    const competitions = await Competition.find({ 
-      $or: [
-        { participants: objId }, 
-        { "waitlist.user": objId }
-      ]
+    await dbConnect();
+
+    // Query for events where user is in participants OR waitlist
+    const competitions = await Competition.find({
+      $or: [{ participants: objId }, { "waitlist.user": objId }],
     })
+      .select("+restrictedAccessLinks")
       .sort({ endDate: 1 })
       .populate("participants", "name email")
       .populate("waitlist.user", "name email");
 
+    // Fetch user's payment submissions for these events (latest first)
+    const eventIds = competitions.map((c) => c._id);
+    const submissions = eventIds.length
+      ? await PaymentSubmission.find({
+          user: objId,
+          event: { $in: eventIds },
+        }).sort({ createdAt: -1 })
+      : [];
+
+    const latestPaymentByEvent = new Map();
+    for (const sub of submissions) {
+      const key = String(sub.event);
+      if (!latestPaymentByEvent.has(key)) {
+        latestPaymentByEvent.set(key, {
+          _id: sub._id,
+          registrationId: sub.registrationId,
+          amount: sub.amount,
+          utrNumber: sub.utrNumber,
+          transactionDate: sub.transactionDate,
+          status: sub.status,
+          submittedAt: sub.submittedAt || sub.createdAt,
+          verifiedAt: sub.verifiedAt,
+          rejectionReason: sub.rejectionReason || "",
+          screenshotUrl: `/api/payment/screenshot/${sub.screenshotFileId}`,
+        });
+      }
+    }
+
     const results = competitions.map((comp) => {
-      const obj = comp.toObject();
+      const obj = toPublicEventObject(comp, {
+        includeRestrictedForAdmin: false,
+        isAdminViewer: false,
+        viewerUserId: userId,
+      });
       const participantsArr = obj.participants || [];
       const waitlistArr = obj.waitlist || [];
+      const paymentSubmission = latestPaymentByEvent.get(String(comp._id)) || null;
 
       // Check if user is in participants array
       const inParticipants = participantsArr.some((p) => {
@@ -51,9 +109,12 @@ export async function GET(request, { params }) {
         return p._id.toString() === userId;
       });
 
-      // If in participants, they're accepted (approved and added to competition)
       if (inParticipants) {
-        return { ...obj, userStatus: "accepted" };
+        return {
+          ...obj,
+          userStatus: "accepted",
+          paymentSubmission,
+        };
       }
 
       // Check waitlist
@@ -64,41 +125,44 @@ export async function GET(request, { params }) {
       });
 
       if (wlEntry) {
-        // Map the schema's status values to response status
         const status = wlEntry.status || "pending";
         let userStatus = "pending";
-        
+
         if (status === "approved") {
-          userStatus = "approved"; // or "accepted" if you prefer
+          userStatus = "approved";
         } else if (status === "rejected") {
           userStatus = "rejected";
-        } else {
-          userStatus = "pending";
         }
-        
-        return { 
-          ...obj, 
+
+        return {
+          ...obj,
           userStatus,
-          waitlistEntry: wlEntry 
+          waitlistEntry: wlEntry,
+          paymentSubmission,
         };
       }
 
-      // This shouldn't happen if query is correct, but just in case
-      return { ...obj, userStatus: "unknown" };
+      return {
+        ...obj,
+        userStatus: "unknown",
+        paymentSubmission,
+      };
     });
 
-    return NextResponse.json({ 
-      success: true, 
-      competitions: results,
-      count: results.length
-    });
-
+    return NextResponse.json(
+      {
+        success: true,
+        competitions: results,
+        count: results.length,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     console.error("Error fetching events by user:", err);
     return NextResponse.json(
-      { 
-        success: false, 
-        message: "Server error while fetching events for user"
+      {
+        success: false,
+        message: "Server error while fetching events for user",
       },
       { status: 500 }
     );

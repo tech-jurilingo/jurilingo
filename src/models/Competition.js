@@ -1,20 +1,70 @@
 import mongoose from 'mongoose';
 
+const RestrictedLinkSchema = new mongoose.Schema(
+  {
+    label: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 120,
+    },
+    url: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 2048,
+    },
+  },
+  { _id: false }
+);
+
 const CompetitionSchema = new mongoose.Schema({
   title: {
     type: String,
     required: true,
   },
-  
+
   description: {
     type: String,
     required: true,
+  },
+
+  // Explicit free/paid flag. Undefined on legacy records (resolved via registrationFee > 0).
+  isPaid: {
+    type: Boolean,
+    default: undefined,
   },
 
   registrationFee: {
     type: Number,
     default: 0,
     min: 0,
+  },
+
+  // Manual UPI payment configuration (used when event is paid)
+  upiId: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+
+  paymentInstructions: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+
+  paymentQrImageUrl: {
+    type: String,
+    default: '',
+  },
+
+  // Restricted event access links (Google Meet, MS Forms, Google Forms, etc.)
+  // Hidden from default queries via select: false; only unlocked via verified server API.
+  restrictedAccessLinks: {
+    type: [RestrictedLinkSchema],
+    default: [],
+    select: false,
   },
 
   date: {
@@ -53,15 +103,8 @@ const CompetitionSchema = new mongoose.Schema({
     default: true,
   },
 
-  paymentQrImageUrl: {
-    type: String,
-    default: '',
-  },
-
   // Approved participants
-  participants: [
-    { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  ],
+  participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
 
   // Waitlist - users pending approval
   waitlist: [
@@ -89,4 +132,5 @@ const CompetitionSchema = new mongoose.Schema({
   },
 });
 
-export default mongoose.models.Competition || mongoose.model('Competition', CompetitionSchema);
+export default mongoose.models.Competition ||
+  mongoose.model('Competition', CompetitionSchema);

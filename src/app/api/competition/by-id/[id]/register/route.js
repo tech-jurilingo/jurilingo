@@ -3,6 +3,7 @@ import dbConnect from "@/lib/db";
 import Competition from "@/models/Competition";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyCompetitor } from "@/middlewares/verifyCompetitor";
+import { resolveEventIsPaid, toPublicEventObject } from "@/lib/paymentUtils";
 
 // POST /api/competition/by-id/:competitionId/register - Competitor only
 export async function POST(request, { params }) {
@@ -36,8 +37,10 @@ export async function POST(request, { params }) {
 
     await dbConnect();
 
-    // Find competition
-    const competition = await Competition.findById(competitionId);
+    // Find event
+    const competition = await Competition.findById(competitionId).select(
+      "+restrictedAccessLinks"
+    );
 
     if (!competition) {
       return NextResponse.json(
@@ -62,7 +65,7 @@ export async function POST(request, { params }) {
 
     // Check if user already in participants
     const isAlreadyParticipant = competition.participants.some(
-      (id) => id.toString() === userId
+      (id) => id.toString() === String(userId)
     );
 
     if (isAlreadyParticipant) {
@@ -77,7 +80,7 @@ export async function POST(request, { params }) {
 
     // Check if user already in waitlist
     const isInWaitlist = competition.waitlist.some(
-      (item) => item.user.toString() === userId
+      (item) => item.user.toString() === String(userId)
     );
 
     if (isInWaitlist) {
@@ -94,15 +97,25 @@ export async function POST(request, { params }) {
     competition.waitlist.push({
       user: userId,
       appliedAt: new Date(),
-      status: 'pending',
+      status: "pending",
     });
 
     await competition.save();
 
+    const createdEntry = competition.waitlist[competition.waitlist.length - 1];
+    const isPaid = resolveEventIsPaid(competition);
+
     return NextResponse.json({
       success: true,
-      message: "Application submitted successfully. Waiting for admin approval.",
-      competition,
+      message: isPaid
+        ? "Registration recorded. Please complete the UPI payment and submit your UTR and screenshot below."
+        : "Application submitted successfully. Waiting for admin approval.",
+      registrationId: createdEntry ? String(createdEntry._id) : null,
+      competition: toPublicEventObject(competition, {
+        includeRestrictedForAdmin: false,
+        isAdminViewer: false,
+        viewerUserId: userId,
+      }),
     });
   } catch (error) {
     console.error("Error registering user:", error);
