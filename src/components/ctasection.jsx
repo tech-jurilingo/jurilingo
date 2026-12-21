@@ -14,7 +14,7 @@ const CTASection = () => {
           className="text-3xl md:text-4xl font-bold mb-6 font-serif tracking-tight"
           style={{ color: colors.teal }}
         >
-          Upcoming Competitions
+          Upcoming Events
         </h2>
 
         <p
@@ -27,13 +27,13 @@ const CTASection = () => {
 
         <div className="flex flex-col sm:flex-row justify-center gap-4">
           
-          {/* Create Account */}
+          {/* Browse Events */}
           <Link
-            href="/competitions"
+            href="/events"
             className="px-8 py-3 rounded-md font-bold text-lg shadow-sm hover:shadow-md transform hover:-translate-y-0.5 transition-all duration-200 text-white"
             style={{ backgroundColor: colors.teal }}
           >
-            Browse Competitions
+            Browse Events
           </Link>
         </div>
       </div>

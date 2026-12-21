@@ -3,6 +3,7 @@ import dbConnect from "@/lib/db";
 import Competition from "@/models/Competition";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
+import { validateAndSanitizeEventInput } from "@/lib/eventUtils";
 
 // POST /api/competition - Admin only
 export async function POST(request) {
@@ -20,22 +21,14 @@ export async function POST(request) {
       return adminCheck; // Return forbidden error
     }
 
-    const body = await request.json();
-    const {
-      title,
-      description,
-      registrationFee,
-      startDate,
-      endDate,
-      registrationStartDate,
-      registrationEndDate,
-    } = body;
+    const body = await request.json().catch(() => null);
+    const { data, error } = validateAndSanitizeEventInput(body);
 
-    if (!title || !startDate || !endDate) {
+    if (error) {
       return NextResponse.json(
         {
           success: false,
-          message: "Title, startDate, and endDate are required",
+          message: error,
         },
         { status: 400 }
       );
@@ -44,31 +37,25 @@ export async function POST(request) {
     await dbConnect();
 
     const competition = await Competition.create({
-      title,
-      description,
-      registrationFee,
-      startDate,
-      endDate,
-      registrationStartDate,
-      registrationEndDate,
-      status: "active",
+      ...data,
+      status: data.status || "active",
       participants: [],
     });
 
     return NextResponse.json(
       {
         success: true,
-        message: "Competition created successfully",
+        message: "Event created successfully",
         competition,
       },
       { status: 201 }
     );
   } catch (error) {
-    console.error("Error creating competition:", error);
+    console.error("Error creating event:", error);
     return NextResponse.json(
       {
         success: false,
-        message: "Server error while creating competition",
+        message: "Server error while creating event",
       },
       { status: 500 }
     );
@@ -76,7 +63,7 @@ export async function POST(request) {
 }
 
 
-export async function GET(request) {
+export async function GET() {
   try {
     await dbConnect();
 
@@ -89,11 +76,11 @@ export async function GET(request) {
       competitions,
     });
   } catch (error) {
-    console.error("Error fetching competitions by status:", error);
+    console.error("Error fetching events by status:", error);
     return NextResponse.json(
       {
         success: false,
-        message: "Server error while fetching competitions",
+        message: "Server error while fetching events",
       },
       { status: 500 }
     );

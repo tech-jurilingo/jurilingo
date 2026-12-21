@@ -68,7 +68,7 @@ const UserDashboard = () => {
 
         throw new Error(
           errBody?.message ||
-          `Failed to fetch competitions (${cRes.status})`
+          `Failed to fetch events (${cRes.status})`
         );
       }
 
@@ -199,7 +199,7 @@ const UserDashboard = () => {
             </h2>
 
             <p className="text-sm text-gray-600 mt-1">
-              Overview of your profile and competition participation.
+              Overview of your profile and event participation.
             </p>
           </div>
 
@@ -266,7 +266,7 @@ const UserDashboard = () => {
                 >
                   Sign in
                 </Link>{' '}
-                to see your competitions.
+                to see your events.
               </div>
             )}
           </div>
@@ -398,7 +398,7 @@ const UserDashboard = () => {
               />
 
               <h4 className="text-lg font-semibold text-[#002B36]">
-                Your Competitions
+                Your Events
               </h4>
             </div>
 
@@ -411,11 +411,11 @@ const UserDashboard = () => {
 
           {loadingComps ? (
             <div className="py-8 text-center text-gray-500">
-              Loading competitions...
+              Loading events...
             </div>
           ) : comps.length === 0 ? (
             <div className="py-8 text-center text-gray-500">
-              You haven't applied to any competitions yet.
+              You haven&apos;t applied to any events yet.
             </div>
           ) : (
             <div className="divide-y">
@@ -426,7 +426,7 @@ const UserDashboard = () => {
                 >
                   <div className="flex-1">
                     <Link
-                      href={`/competitions/by-id/${c._id}`}
+                      href={`/events/by-id/${c._id}`}
                       className="text-md font-semibold text-[#002B36] hover:text-[#005F63]"
                     >
                       {c.title}
@@ -435,7 +435,7 @@ const UserDashboard = () => {
                     <div className="text-sm text-gray-600 mt-1">
                       {formatDateShort(c.startDate)} —{' '}
                       {formatDateShort(c.endDate)} • Fee: ₹
-                      {c.registrationFee}
+                      {c.registrationFee ?? 0}
                     </div>
 
                     {c.waitlistEntry?.appliedAt && (
@@ -450,7 +450,7 @@ const UserDashboard = () => {
                     {renderStatusBadge(c.userStatus)}
 
                     <Link
-                      href={`/competitions/by-id/${c._id}`}
+                      href={`/events/by-id/${c._id}`}
                       className="px-3 py-1 text-sm bg-gray-100 rounded-md hover:bg-gray-200"
                     >
                       View

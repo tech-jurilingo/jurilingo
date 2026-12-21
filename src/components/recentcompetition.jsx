@@ -26,8 +26,8 @@ const RecentCompetitions = () => {
           setError(data.message);
         }
       } catch (err) {
-        console.error('Error fetching competitions:', err);
-        setError('Failed to load competitions');
+        console.error('Error fetching events:', err);
+        setError('Failed to load events');
       } finally {
         setLoading(false);
       }
@@ -53,7 +53,7 @@ const RecentCompetitions = () => {
             className="text-3xl font-bold mb-10 text-center"
             style={{ color: colors.teal }}
           >
-            Upcoming Competitions
+            Upcoming Events
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[1, 2, 3].map((i) => (
@@ -80,7 +80,7 @@ const RecentCompetitions = () => {
             className="text-3xl font-bold mb-10 text-center"
             style={{ color: colors.teal }}
           >
-            Upcoming Competitions
+            Upcoming Events
           </h2>
           <p className="text-center text-red-600">{error}</p>
         </div>
@@ -96,10 +96,10 @@ const RecentCompetitions = () => {
             className="text-3xl font-bold mb-10 text-center"
             style={{ color: colors.teal }}
           >
-            Upcoming Competitions
+            Upcoming Events
           </h2>
           <p className="text-center text-gray-600">
-            No competitions available at the moment.
+            No events available at the moment.
           </p>
         </div>
       </section>
@@ -113,7 +113,7 @@ const RecentCompetitions = () => {
           className="text-3xl font-bold mb-10 text-center"
           style={{ color: colors.teal }}
         >
-          Upcoming Competitions
+          Upcoming Events
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {competitions.map((comp) => (
@@ -134,7 +134,7 @@ const RecentCompetitions = () => {
                 <div className="flex items-start text-gray-600 text-sm">
                   <Calendar size={16} className="mr-2 mt-0.5 text-[#E3B65B] shrink-0" />
                   <div>
-                    <div className="font-medium">Competition:</div>
+                    <div className="font-medium">Event Dates:</div>
                     <div>
                       {formatDate(comp.startDate)} to {formatDate(comp.endDate)}
                     </div>
@@ -156,12 +156,12 @@ const RecentCompetitions = () => {
 
                 <div className="flex items-center text-gray-600 text-sm">
                   <IndianRupee size={16} className="mr-1 text-[#E3B65B]" />
-                  <span className="font-medium">Fee: ₹{comp.registrationFee}</span>
+                  <span className="font-medium">Fee: ₹{comp.registrationFee ?? 0}</span>
                 </div>
               </div>
 
               <Link
-                href={`/competitions/by-id/${comp._id}`}
+                href={`/events/by-id/${comp._id}`}
                 className="w-full py-2 rounded font-bold text-white transition-colors hover:brightness-110 text-center block"
                 style={{ backgroundColor: colors.teal }}
               >

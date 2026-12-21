@@ -31,11 +31,13 @@ export async function POST(request, { params }) {
 
     await dbConnect();
 
-    const competition = await Competition.findById(competitionId).populate('waitlist.user participants');
+    const competition = await Competition.findById(competitionId)
+      .populate('waitlist.user', 'name email')
+      .populate('participants', 'name email');
 
     if (!competition) {
       return NextResponse.json(
-        { success: false, message: 'Competition not found' },
+        { success: false, message: 'Event not found' },
         { status: 404 }
       );
     }
@@ -70,8 +72,11 @@ export async function POST(request, { params }) {
 
     await competition.save();
 
-    // Populate and return updated competition
-    await competition.populate('waitlist.user participants');
+    // Populate and return updated event
+    await competition.populate([
+      { path: 'waitlist.user', select: 'name email' },
+      { path: 'participants', select: 'name email' },
+    ]);
 
     return NextResponse.json({
       success: true,

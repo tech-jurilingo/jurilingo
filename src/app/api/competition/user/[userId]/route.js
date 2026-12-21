@@ -94,12 +94,11 @@ export async function GET(request, { params }) {
     });
 
   } catch (err) {
-    console.error("Error fetching competitions by user:", err);
+    console.error("Error fetching events by user:", err);
     return NextResponse.json(
       { 
         success: false, 
-        message: "Server error while fetching competitions for user",
-        error: err.message 
+        message: "Server error while fetching events for user"
       },
       { status: 500 }
     );

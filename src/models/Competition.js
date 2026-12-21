@@ -13,7 +13,7 @@ const CompetitionSchema = new mongoose.Schema({
 
   registrationFee: {
     type: Number,
-    required: true,
+    default: 0,
     min: 0,
   },
 
@@ -24,12 +24,12 @@ const CompetitionSchema = new mongoose.Schema({
 
   registrationStartDate: {
     type: Date,
-    required: true,
+    default: null,
   },
 
   registrationEndDate: {
     type: Date,
-    required: true,
+    default: null,
   },
 
   startDate: {

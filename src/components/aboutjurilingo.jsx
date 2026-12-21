@@ -69,9 +69,9 @@ const AboutJuriLingo = () => {
             <div className="w-16 h-16 rounded-full bg-[#005F63]/10 flex items-center justify-center mx-auto mb-6">
               <Gavel size={32} style={{ color: colors.teal }} />
             </div>
-            <h3 className="text-xl font-bold text-[#002B36] mb-3">Mooting Portal</h3>
+            <h3 className="text-xl font-bold text-[#002B36] mb-3">Events Portal</h3>
             <p className="text-gray-600">
-              A dedicated space for competitions, especially beneficial for students seeking co-curricular opportunities.
+              A dedicated space for legal events, workshops, and competitions, especially beneficial for students seeking co-curricular opportunities.
             </p>
           </div>
         </div>

@@ -41,16 +41,16 @@ const Features = () => {
     },
     {
       icon: Users,
-      title: "Competitions",
+      title: "Events",
       subtitle: "What You'll Find:",
       points: [
         "Regular Practice Rounds",
         "Safe Training Environment",
         "Expert Mentorship & Feedback",
-        "Skill-Focused Competitions",
+        "Skill-Focused Events",
       ],
-      cta: "Join a Practice Round",
-      href: "/competitions",
+      cta: "Explore Events",
+      href: "/events",
     },
   ];
 

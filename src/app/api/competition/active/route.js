@@ -16,11 +16,11 @@ export async function GET(request) {
       competitions,
     });
   } catch (error) {
-    console.error("Error fetching active competitions:", error);
+    console.error("Error fetching active events:", error);
     return NextResponse.json(
       {
         success: false,
-        message: "Server error while fetching active competitions",
+        message: "Server error while fetching active events",
       },
       { status: 500 }
     );

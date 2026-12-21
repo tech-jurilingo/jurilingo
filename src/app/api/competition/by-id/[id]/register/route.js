@@ -21,16 +21,16 @@ export async function POST(request, { params }) {
     }
 
     const { id: competitionId } = await params;
-    const body = await request.json();
-    const { userId } = body;
+    const body = await request.json().catch(() => ({}));
+    const userId = authResult.userId;
 
-    if (!userId) {
+    if (body?.userId && String(body.userId) !== String(authResult.userId)) {
       return NextResponse.json(
         {
           success: false,
-          message: "userId is required",
+          message: "Forbidden: cannot register another user",
         },
-        { status: 400 }
+        { status: 403 }
       );
     }
 
@@ -43,7 +43,7 @@ export async function POST(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: "Competition not found",
+          message: "Event not found",
         },
         { status: 404 }
       );
@@ -54,7 +54,7 @@ export async function POST(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: "Registration is closed for this competition",
+          message: "Registration is closed for this event",
         },
         { status: 400 }
       );
@@ -69,7 +69,7 @@ export async function POST(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: "User already registered for this competition",
+          message: "User already registered for this event",
         },
         { status: 400 }
       );
@@ -84,7 +84,7 @@ export async function POST(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: "User already in waitlist for this competition",
+          message: "User already in waitlist for this event",
         },
         { status: 400 }
       );

@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from "react";
-import { Calendar, Clock, Users, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { Calendar, Users, Trash2, Pencil } from "lucide-react";
 import Link from "next/link";
+import { extractPlainText, formatEventDate } from "@/lib/eventUtils";
 
 const CompetitionsList = () => {
   const [competitions, setCompetitions] = useState([]);
@@ -11,7 +11,6 @@ const CompetitionsList = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [processingId, setProcessingId] = useState(null);
-  const router = useRouter();
   const colors = { teal: "#005F63", gold: "#E3B65B", bg: "#F5F5F0" };
 
   useEffect(() => {
@@ -20,7 +19,9 @@ const CompetitionsList = () => {
         setLoading(true);
         setError("");
 
-        const userResponse = await fetch('/api/auth/validate-token');
+        const userResponse = await fetch('/api/auth/validate-token', {
+          credentials: 'include',
+        });
         if (userResponse.ok) {
           const userData = await userResponse.json();
           setUser(userData);
@@ -30,12 +31,12 @@ const CompetitionsList = () => {
         const data = await res.json().catch(() => null);
 
         if (!res.ok) {
-          throw new Error(data?.message || "Failed to fetch competitions");
+          throw new Error(data?.message || "Failed to fetch events");
         }
 
         setCompetitions(data?.competitions || []);
       } catch (err) {
-        setError(err.message || "Something went wrong while fetching data");
+        setError(err.message || "Something went wrong while fetching events");
       } finally {
         setLoading(false);
       }
@@ -43,21 +44,6 @@ const CompetitionsList = () => {
 
     fetchData();
   }, []);
-
-  const formatDateTime = (value) => {
-    if (!value) return "N/A";
-    const date = new Date(value);
-    if (isNaN(date.getTime())) return "N/A";
-
-    const dd = String(date.getDate()).padStart(2, "0");
-    const mm = String(date.getMonth() + 1).padStart(2, "0");
-    const yyyy = date.getFullYear();
-
-    const hh = String(date.getHours()).padStart(2, "0");
-    const min = String(date.getMinutes()).padStart(2, "0");
-
-    return `${dd}-${mm}-${yyyy} ${hh}:${min}`;
-  };
 
   const handleDelete = async (competitionId, title) => {
     const confirmed = window.confirm(
@@ -71,19 +57,20 @@ const CompetitionsList = () => {
     try {
       const response = await fetch(`/api/competition/by-id/${competitionId}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
 
       const data = await response.json();
 
       if (data.success) {
-        alert("Competition deleted successfully!");
+        alert("Event deleted successfully!");
         setCompetitions(competitions.filter(c => c._id !== competitionId));
       } else {
-        alert(data.message || "Failed to delete competition");
+        alert(data.message || "Failed to delete event");
       }
     } catch (err) {
-      console.error("Error deleting competition:", err);
-      alert("Failed to delete competition. Please try again.");
+      console.error("Error deleting event:", err);
+      alert("Failed to delete event. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -100,22 +87,22 @@ const CompetitionsList = () => {
 
         <div className="text-center mb-12">
           <h2 className="text-4xl font-bold font-serif text-[#002B36] mb-4">
-            Upcoming Competitions
+            Upcoming Events
           </h2>
           <p className="text-gray-600 max-w-2xl mx-auto">
-            Browse and register for prestigious national & international moot court competitions.
+            Browse and register for upcoming legal events, workshops, conferences and competitions.
           </p>
         </div>
 
         {loading ? (
           <div className="text-center py-20 text-gray-500">
-            Loading competitions...
+            Loading events...
           </div>
         ) : error ? (
           <div className="text-center py-20 text-red-500">{error}</div>
         ) : competitions.length === 0 ? (
           <div className="text-center py-20 text-gray-500">
-            No competitions found.
+            No events found.
           </div>
         ) : (
           <div className="space-y-6">
@@ -124,6 +111,11 @@ const CompetitionsList = () => {
               const isRegistrationOpen = comp.registrationOpen;
               const participantsCount = comp.participants?.length || 0;
               const isProcessing = processingId === comp._id;
+              const startDateText = formatEventDate(comp.startDate, { month: "short" });
+              const endDateText = formatEventDate(comp.endDate, { month: "short" });
+              const regStartText = formatEventDate(comp.registrationStartDate, { month: "short" });
+              const regEndText = formatEventDate(comp.registrationEndDate, { month: "short" });
+              const plainExcerpt = extractPlainText(comp.description);
 
               return (
                 <div
@@ -136,51 +128,66 @@ const CompetitionsList = () => {
                       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`inline-block px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full $$
-                              {isActive ? "bg-[#E3B65B]/20 text-[#005F63]" : "bg-gray-200 text-gray-500"}`}
+                            className={`inline-block px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full ${
+                              isActive
+                                ? "bg-[#E3B65B]/20 text-[#005F63]"
+                                : "bg-gray-200 text-gray-500"
+                            }`}
                           >
                             {comp.status}
                           </span>
 
                           <span
-                            className={`inline-block px-3 py-1 text-xs font-semibold rounded-full $$
-                              {isRegistrationOpen ? "bg-emerald-100 text-emerald-700" : "bg-gray-200 text-gray-600"}`}
+                            className={`inline-block px-3 py-1 text-xs font-semibold rounded-full ${
+                              isRegistrationOpen
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-gray-200 text-gray-600"
+                            }`}
                           >
                             {isRegistrationOpen ? "Registration Open" : "Registration Closed"}
                           </span>
                         </div>
 
                         <span className="text-sm text-gray-600">
-                          Fee: ₹{comp.registrationFee}
+                          Fee: ₹{comp.registrationFee ?? 0}
                         </span>
                       </div>
 
-                      <Link 
-                        href={`/competitions/by-id/${comp._id}`}
+                      <Link
+                        href={`/events/by-id/${comp._id}`}
                         className="text-2xl font-bold text-[#002B36] mb-3 hover:text-[#005F63] transition-colors block"
                       >
                         {comp.title}
                       </Link>
 
                       <div className="space-y-2 text-sm text-gray-600 mb-4">
-                        <div className="flex items-start gap-2">
-                          <Calendar size={16} className="text-[#E3B65B] mt-0.5" />
-                          <span>
-                            Registration:{" "}
-                            <strong>{formatDateTime(comp.registrationStartDate)}</strong>{" "}
-                            –{" "}
-                            <strong>{formatDateTime(comp.registrationEndDate)}</strong>
-                          </span>
-                        </div>
+                        {(regStartText || regEndText) && (
+                          <div className="flex items-start gap-2">
+                            <Calendar size={16} className="text-[#E3B65B] mt-0.5 shrink-0" />
+                            <span>
+                              Registration:{" "}
+                              <strong>
+                                {regStartText && regEndText
+                                  ? `${regStartText} – ${regEndText}`
+                                  : regStartText || regEndText}
+                              </strong>
+                            </span>
+                          </div>
+                        )}
 
-                        <div className="flex items-start gap-2">
-                          <Clock size={16} className="text-[#E3B65B] mt-0.5" />
-                          <span>
-                            Competition:{" "}
-                            <strong>{formatDateTime(comp.startDate)}</strong> →{" "}
-                            <strong>{formatDateTime(comp.endDate)}</strong>
-                          </span>
-                        </div>
+                        {(startDateText || endDateText) && (
+                          <div className="flex items-start gap-2">
+                            <Calendar size={16} className="text-[#E3B65B] mt-0.5 shrink-0" />
+                            <span>
+                              Event Dates:{" "}
+                              <strong>
+                                {startDateText && endDateText
+                                  ? `${startDateText} – ${endDateText}`
+                                  : startDateText || endDateText}
+                              </strong>
+                            </span>
+                          </div>
+                        )}
 
                         <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
                           <Users size={14} />
@@ -188,28 +195,40 @@ const CompetitionsList = () => {
                         </div>
                       </div>
 
-                      <p className="text-gray-600 leading-relaxed line-clamp-3">
-                        {comp.description}
-                      </p>
+                      {plainExcerpt && (
+                        <p className="text-gray-600 leading-relaxed line-clamp-3">
+                          {plainExcerpt}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-col justify-center gap-3 min-w-[220px] border-t md:border-t-0 md:border-l border-gray-100 pt-6 md:pt-0 md:pl-6">
                       <Link
-                        href={`/competitions/by-id/${comp._id}`}
+                        href={`/events/by-id/${comp._id}`}
                         className="w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm transition-all bg-gray-100 text-[#005F63] hover:bg-gray-200 text-center"
                       >
                         View Details
                       </Link>
 
                       {isAdmin && (
-                        <button
-                          onClick={() => handleDelete(comp._id, comp.title)}
-                          disabled={isProcessing}
-                          className="w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm transition-all bg-red-600 text-white hover:bg-red-700 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                        >
-                          <Trash2 size={18} />
-                          {isProcessing ? "Deleting..." : "Delete"}
-                        </button>
+                        <>
+                          <Link
+                            href={`/events/edit/${comp._id}`}
+                            className="w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm transition-all bg-[#005F63] text-white hover:bg-[#004a4d] hover:shadow-md flex items-center justify-center gap-2"
+                          >
+                            <Pencil size={18} />
+                            Edit Event
+                          </Link>
+
+                          <button
+                            onClick={() => handleDelete(comp._id, comp.title)}
+                            disabled={isProcessing}
+                            className="w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm transition-all bg-red-600 text-white hover:bg-red-700 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                          >
+                            <Trash2 size={18} />
+                            {isProcessing ? "Deleting..." : "Delete"}
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
