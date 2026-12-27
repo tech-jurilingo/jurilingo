@@ -1,55 +1,66 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import User from "@/models/User";
+import EmailOtp from "@/models/EmailOtp";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
+import { ensureOtpIndexes } from "@/lib/otpIndexes";
+import {
+  assertJwtSecretConfigured,
+  validateRegistrationInput,
+} from "@/lib/otpUtils";
+import {
+  findExistingUserByEmail,
+  verifyAndConsumeOtp,
+} from "@/lib/otpService";
+
+export const runtime = "nodejs";
 
 export async function POST(request) {
   try {
-    const body = await request.json();
-    const { name, phonenumber, email, password } = body;
+    const body = await request.json().catch(() => null);
 
-    // Validation
-    if (!name || typeof name !== "string") {
-      return NextResponse.json(
-        { message: "Name is required" },
-        { status: 400 }
-      );
+    // Strictly require registration fields AND a valid 6-digit OTP
+    const { data, error } = validateRegistrationInput(body, {
+      requireOtp: true,
+    });
+
+    if (error) {
+      return NextResponse.json({ message: error }, { status: 400 });
     }
 
-    if (!phonenumber || typeof phonenumber !== "string") {
-      return NextResponse.json(
-        { message: "Phone number is required" },
-        { status: 400 }
-      );
-    }
+    // Verify JWT_SECRET_KEY BEFORE consuming OTP or creating a user
+    const jwtSecret = assertJwtSecretConfigured();
 
-    if (!email || !email.includes("@")) {
-      return NextResponse.json(
-        { message: "Email is required" },
-        { status: 400 }
-      );
-    }
-
-    if (!password || password.length < 6) {
-      return NextResponse.json(
-        { message: "Password with 6 or more characters required" },
-        { status: 400 }
-      );
-    }
+    const { name, phonenumber, email, password, otp } = data;
 
     await dbConnect();
+    await ensureOtpIndexes();
 
-    let user = await User.findOne({ email });
-
-    if (user) {
+    // Prevent duplicate registration before consuming OTP
+    const existingUser = await findExistingUserByEmail(User, email);
+    if (existingUser) {
       return NextResponse.json(
         { message: "User already exists" },
         { status: 400 }
       );
     }
 
-    user = new User({
+    // Atomically verify and consume the OTP (cannot be reused across concurrent requests)
+    const otpCheck = await verifyAndConsumeOtp({
+      email,
+      otp,
+      EmailOtpModel: EmailOtp,
+    });
+
+    if (!otpCheck.ok) {
+      return NextResponse.json(
+        { message: otpCheck.message },
+        { status: otpCheck.status }
+      );
+    }
+
+    const user = new User({
       name,
       phonenumber,
       email,
@@ -61,7 +72,7 @@ export async function POST(request) {
 
     const token = jwt.sign(
       { userId: user.id, role: user.role },
-      process.env.JWT_SECRET_KEY,
+      jwtSecret,
       { expiresIn: "7d" }
     );
 
@@ -77,8 +88,16 @@ export async function POST(request) {
       { message: "User registered OK" },
       { status: 200 }
     );
-  } catch (error) {
-    console.log(error);
+  } catch (err) {
+    if (err?.code === 11000) {
+      return NextResponse.json(
+        { message: "User already exists" },
+        { status: 400 }
+      );
+    }
+
+    // Never log sensitive request fields, passwords, or OTPs
+    console.error("User registration error occurred");
     return NextResponse.json(
       { message: "Something went wrong" },
       { status: 500 }
