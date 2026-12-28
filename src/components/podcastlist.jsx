@@ -13,6 +13,7 @@ import {
   X,
   ArrowUpDown,
   RotateCcw,
+  ChevronRight,
 } from "lucide-react";
 import LiteYouTubeEmbed from "@/components/LiteYouTubeEmbed";
 import SpotifyEmbed from "@/components/SpotifyEmbed";
@@ -211,7 +212,12 @@ const PodcastsList = ({ initialPodcasts = null }) => {
           </div>
 
           <h3 className="text-lg font-bold text-[#002B36] mb-3 line-clamp-2 leading-tight">
-            {podcast.title}
+            <Link
+              href={`/podcasts/${podcast._id}`}
+              className="hover:text-[#005F63] transition-colors"
+            >
+              {podcast.title}
+            </Link>
           </h3>
 
           {/* Compact Spotify Player for Dual-Platform Episodes */}
@@ -237,18 +243,31 @@ const PodcastsList = ({ initialPodcasts = null }) => {
                 <span>{formatDate(podcast)}</span>
               </span>
 
-              {hasSpotify && spotify.spotifyUrl && (
-                <a
-                  href={spotify.spotifyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#005F63] font-semibold hover:underline"
+              <div className="flex flex-wrap items-center gap-3">
+                {hasSpotify && spotify.spotifyUrl && (
+                  <a
+                    href={spotify.spotifyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#005F63] font-semibold hover:underline"
+                  >
+                    <Headphones size={13} />
+                    Listen on Spotify
+                    <ExternalLink size={11} />
+                  </a>
+                )}
+
+                <Link
+                  href={`/podcasts/${podcast._id}`}
+                  className="group inline-flex items-center gap-0.5 text-[#005F63] font-semibold hover:underline"
                 >
-                  <Headphones size={13} />
-                  Listen on Spotify
-                  <ExternalLink size={11} />
-                </a>
-              )}
+                  View Episode
+                  <ChevronRight
+                    size={13}
+                    className="transition-transform duration-200 group-hover:translate-x-0.5"
+                  />
+                </Link>
+              </div>
             </div>
 
             {/* Admin Edit & Delete Buttons */}

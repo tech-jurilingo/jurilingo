@@ -5,7 +5,10 @@
  * - YouTube video ID extraction
  */
 
+import { normalizeSiteOrigin } from "./blogShare.js";
+
 const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+const PODCAST_DETAIL_PATH_PREFIX = "/podcasts/";
 const SPOTIFY_ID_REGEX = /^[a-zA-Z0-9]{22}$/;
 const SPOTIFY_PATH_REGEX =
   /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(episode|show)\/([a-zA-Z0-9]{22})\/?$/i;
@@ -509,4 +512,183 @@ export function filterAndSortPodcasts(
   });
 
   return sortPodcastsByEffectiveDate(filtered, sort);
+}
+
+/**
+ * Pure-JS helper selecting up to `limit` related podcasts:
+ * - Always excludes the current podcast.
+ * - When the current podcast has a category, prefers episodes in the same category.
+ * - Falls back gracefully to latest other episodes when uncategorized or no category match exists.
+ */
+export function selectRelatedPodcasts(
+  podcasts = [],
+  currentPodcast = null,
+  limit = 3
+) {
+  const currentId = currentPodcast?._id ? String(currentPodcast._id) : "";
+  const currentCategory =
+    typeof currentPodcast?.category === "string"
+      ? currentPodcast.category.trim()
+      : "";
+
+  const others = (podcasts || []).filter(
+    (item) => item && String(item._id) !== currentId
+  );
+
+  if (currentCategory) {
+    const sameCategory = sortPodcastsByEffectiveDate(
+      others.filter((item) => String(item.category || "") === currentCategory),
+      "latest"
+    ).slice(0, limit);
+
+    if (sameCategory.length > 0) {
+      return { items: sameCategory, matchType: "category" };
+    }
+  }
+
+  return {
+    items: sortPodcastsByEffectiveDate(others, "latest").slice(0, limit),
+    matchType: "latest",
+  };
+}
+
+/**
+ * Canonical path and URL helpers for individual podcast detail pages (/podcasts/[id]).
+ */
+export function getPodcastCanonicalPath(podcastId) {
+  const id = String(podcastId || "").trim();
+  if (!id) return "";
+  return `${PODCAST_DETAIL_PATH_PREFIX}${encodeURIComponent(id)}`;
+}
+
+export function buildCanonicalPodcastUrl({ podcastId, origin }) {
+  const path = getPodcastCanonicalPath(podcastId);
+  if (!path) return "";
+  const normalizedOrigin = normalizeSiteOrigin(origin);
+  if (!normalizedOrigin) return "";
+  return `${normalizedOrigin}${path}`;
+}
+
+/**
+ * Builds a factual meta description using ONLY real stored podcast fields.
+ * Never invents fake summaries or fabricated metadata.
+ */
+export function buildPodcastMetaDescription(podcast) {
+  if (!podcast) {
+    return "Listen to legal podcasts and discussions on JuriLingo.";
+  }
+
+  const rawDescription =
+    typeof podcast.description === "string" ? podcast.description.trim() : "";
+  if (rawDescription) {
+    return rawDescription.length > 160
+      ? `${rawDescription.slice(0, 157).trimEnd()}...`
+      : rawDescription;
+  }
+
+  const title = String(podcast.title || "JuriLingo Podcast").trim();
+  const category =
+    typeof podcast.category === "string" ? podcast.category.trim() : "";
+  const dateText = formatPodcastDate(getEffectivePodcastDate(podcast));
+
+  const parts = [`Listen to "${title}"`];
+  if (category) parts.push(`in ${category}`);
+  if (dateText) parts.push(`(${dateText})`);
+  return `${parts.join(" ")} on JuriLingo.`;
+}
+
+export function buildPodcastWhatsAppShareUrl({ title, url }) {
+  const cleanTitle = String(title || "JuriLingo Podcast").trim();
+  const cleanUrl = String(url || "").trim();
+  if (!cleanUrl) return "";
+  const message = `Listen to "${cleanTitle}" on JuriLingo:\n${cleanUrl}`;
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+}
+
+export function buildPodcastLinkedInShareUrl({ url }) {
+  const cleanUrl = String(url || "").trim();
+  if (!cleanUrl) return "";
+  return `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(cleanUrl)}`;
+}
+
+export function buildPodcastNativeShareData({ title, description, url }) {
+  const cleanTitle = String(title || "JuriLingo Podcast").trim();
+  const cleanDescription = String(description || "").trim();
+  const cleanUrl = String(url || "").trim();
+  return {
+    title: cleanTitle,
+    text: cleanDescription || `Listen to "${cleanTitle}" on JuriLingo`,
+    url: cleanUrl,
+  };
+}
+
+/**
+ * Builds Schema.org PodcastEpisode JSON-LD strictly from verified existing fields.
+ * Never fabricates descriptions, thumbnails, audio file URLs, or durations.
+ */
+export function buildPodcastJsonLd({ podcast, canonicalUrl, siteOrigin = "" }) {
+  if (!podcast) return null;
+
+  const normalizedOrigin = normalizeSiteOrigin(siteOrigin);
+  const title = String(podcast.title || "").trim();
+  if (!title) return null;
+
+  const effectiveDate = getEffectivePodcastDate(podcast);
+  const parsedDate = effectiveDate ? new Date(effectiveDate) : null;
+  const datePublished =
+    parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.toISOString()
+      : undefined;
+
+  const youtubeId =
+    podcast.youtubeId || extractYouTubeId(podcast.youtubeUrl || "");
+  const spotify = resolvePodcastSpotifyData(podcast);
+
+  const sameAs = [];
+  if (youtubeId && typeof podcast.youtubeUrl === "string" && /^https?:\/\//i.test(podcast.youtubeUrl)) {
+    sameAs.push(podcast.youtubeUrl.trim());
+  }
+  if (spotify.spotifyUrl) {
+    sameAs.push(spotify.spotifyUrl);
+  }
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "PodcastEpisode",
+    name: title,
+    ...(canonicalUrl ? { url: canonicalUrl } : {}),
+    ...(datePublished ? { datePublished } : {}),
+    ...(typeof podcast.description === "string" && podcast.description.trim()
+      ? { description: podcast.description.trim() }
+      : {}),
+    ...(typeof podcast.category === "string" && podcast.category.trim()
+      ? { genre: podcast.category.trim() }
+      : {}),
+    ...(youtubeId
+      ? {
+          image: `https://i.ytimg.com/vi/${encodeURIComponent(youtubeId)}/hqdefault.jpg`,
+        }
+      : {}),
+    partOfSeries: {
+      "@type": "PodcastSeries",
+      name: "JuriLingo Podcasts",
+      ...(normalizedOrigin ? { url: `${normalizedOrigin}/podcasts` } : {}),
+    },
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+  };
+
+  return jsonLd;
+}
+
+/**
+ * Safely serializes JSON-LD so embedded script tags or HTML chars cannot break out of <script>.
+ */
+export function serializeSafeJsonLd(data) {
+  if (!data) return "";
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }

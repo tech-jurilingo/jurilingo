@@ -224,6 +224,7 @@ async function handleUpdate(request, { params }, { partial }) {
     await existing.save();
     revalidatePath("/");
     revalidatePath("/podcasts");
+    revalidatePath(`/podcasts/${id}`);
 
     return NextResponse.json({
       success: true,
@@ -293,6 +294,7 @@ export async function DELETE(request, { params }) {
 
     revalidatePath("/");
     revalidatePath("/podcasts");
+    revalidatePath(`/podcasts/${id}`);
 
     return NextResponse.json({
       success: true,

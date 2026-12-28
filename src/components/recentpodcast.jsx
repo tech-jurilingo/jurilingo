@@ -161,7 +161,12 @@ const RecentPodcasts = ({ initialPodcasts = null }) => {
                       </div>
                     )}
                     <h3 className="text-lg font-bold text-gray-800 mb-3 line-clamp-2">
-                      {pod.title}
+                      <Link
+                        href={`/podcasts/${pod._id}`}
+                        className="hover:text-[#005F63] transition-colors"
+                      >
+                        {pod.title}
+                      </Link>
                     </h3>
 
                     {/* Compact lazy Spotify embed for dual-platform episodes */}
@@ -177,6 +182,17 @@ const RecentPodcasts = ({ initialPodcasts = null }) => {
                     )}
 
                     <div className="flex flex-wrap items-center gap-4 mt-auto">
+                      <Link
+                        href={`/podcasts/${pod._id}`}
+                        className="group inline-flex items-center text-sm text-[#005F63] font-semibold hover:underline"
+                      >
+                        View Episode
+                        <ChevronRight
+                          size={15}
+                          className="ml-0.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                        />
+                      </Link>
+
                       {hasYoutube && pod.youtubeUrl && (
                         <a
                           href={pod.youtubeUrl}
