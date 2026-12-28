@@ -5,7 +5,11 @@ import Competition from "../models/Competition.js";
 import Podcast from "../models/Podcast.js";
 import { extractPlainText } from "./eventUtils.js";
 import { resolveEventIsPaid, toPublicEventObject } from "./paymentUtils.js";
-import { buildPodcastSortPipeline, extractYouTubeId } from "./podcastUtils.js";
+import {
+  buildPodcastSortPipeline,
+  extractYouTubeId,
+  resolvePodcastSpotifyData,
+} from "./podcastUtils.js";
 
 const PUBLIC_ANNOUNCEMENT_FILTER = {
   status: { $nin: ["draft", "unpublished"] },
@@ -107,12 +111,16 @@ export function serializeHomepageEvents(rawDocs = [], now = new Date()) {
 export function serializeHomepagePodcasts(rawDocs = []) {
   return (rawDocs || []).map((pod) => {
     const youtubeId = pod.youtubeId || extractYouTubeId(pod.youtubeUrl || "");
+    const spotify = resolvePodcastSpotifyData(pod);
 
     return {
       _id: String(pod._id),
       title: String(pod.title || ""),
       youtubeUrl: String(pod.youtubeUrl || ""),
       youtubeId: String(youtubeId || ""),
+      spotifyUrl: spotify.spotifyUrl,
+      spotifyId: spotify.spotifyId,
+      spotifyType: spotify.spotifyType,
       publishDate: pod.publishDate
         ? new Date(pod.publishDate).toISOString()
         : null,

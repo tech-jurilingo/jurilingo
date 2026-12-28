@@ -2,12 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { PlayCircle, Mic2, ChevronRight, Calendar } from 'lucide-react';
+import { PlayCircle, Mic2, ChevronRight, Calendar, Headphones } from 'lucide-react';
 import LiteYouTubeEmbed from '@/components/LiteYouTubeEmbed';
+import SpotifyEmbed from '@/components/SpotifyEmbed';
 import ScrollReveal from '@/components/ScrollReveal';
 import {
+  extractYouTubeId,
   formatPodcastDate,
   getEffectivePodcastDate,
+  resolvePodcastSpotifyData,
 } from '@/lib/podcastUtils';
 
 const RecentPodcasts = ({ initialPodcasts = null }) => {
@@ -121,40 +124,88 @@ const RecentPodcasts = ({ initialPodcasts = null }) => {
           </div>
         ) : (
           <div className={gridClass}>
-            {podcasts.map((pod, index) => (
-              <ScrollReveal key={pod._id} delayMs={index * 60} className="h-full">
-              <div
-                className="jl-card h-full bg-white rounded-xl overflow-hidden shadow-md border border-transparent flex flex-col"
-              >
-                {/* Lightweight click-to-play YouTube facade */}
-                <LiteYouTubeEmbed videoId={pod.youtubeId} title={pod.title} />
+            {podcasts.map((pod, index) => {
+              const videoId =
+                pod.youtubeId || extractYouTubeId(pod.youtubeUrl || '');
+              const spotify = resolvePodcastSpotifyData(pod);
+              const hasYoutube = Boolean(videoId);
+              const hasSpotify = Boolean(spotify.spotifyId);
 
-                {/* Content */}
-                <div className="p-5 grow flex flex-col">
-                  {getEffectivePodcastDate(pod) && (
-                    <div className="flex items-center text-xs text-[#C59D5F] font-bold uppercase tracking-wider mb-2">
-                      <Calendar size={13} className="mr-1.5 text-[#E3B65B] shrink-0" />
-                      <span>{formatPodcastDate(getEffectivePodcastDate(pod))}</span>
+              return (
+                <ScrollReveal key={pod._id} delayMs={index * 60} className="h-full">
+                <div
+                  className="jl-card h-full bg-white rounded-xl overflow-hidden shadow-md border border-transparent flex flex-col"
+                >
+                  {/* Primary Media: YouTube facade when available, otherwise official Spotify embed */}
+                  {hasYoutube ? (
+                    <LiteYouTubeEmbed videoId={videoId} title={pod.title} />
+                  ) : hasSpotify ? (
+                    <div className="w-full bg-[#002B36] p-3">
+                      <SpotifyEmbed
+                        spotifyId={spotify.spotifyId}
+                        spotifyType={spotify.spotifyType}
+                        title={pod.title}
+                        compact={false}
+                      />
                     </div>
+                  ) : (
+                    <LiteYouTubeEmbed videoId="" title={pod.title} />
                   )}
-                  <h3 className="text-lg font-bold text-gray-800 mb-3 line-clamp-2">
-                    {pod.title}
-                  </h3>
-                  {pod.youtubeUrl && (
-                    <a
-                      href={pod.youtubeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center text-sm text-[#005F63] font-medium hover:underline mt-auto"
-                    >
-                      <PlayCircle size={16} className="mr-1.5" />
-                      Watch on YouTube
-                    </a>
-                  )}
+
+                  {/* Content */}
+                  <div className="p-5 grow flex flex-col">
+                    {getEffectivePodcastDate(pod) && (
+                      <div className="flex items-center text-xs text-[#C59D5F] font-bold uppercase tracking-wider mb-2">
+                        <Calendar size={13} className="mr-1.5 text-[#E3B65B] shrink-0" />
+                        <span>{formatPodcastDate(getEffectivePodcastDate(pod))}</span>
+                      </div>
+                    )}
+                    <h3 className="text-lg font-bold text-gray-800 mb-3 line-clamp-2">
+                      {pod.title}
+                    </h3>
+
+                    {/* Compact lazy Spotify embed for dual-platform episodes */}
+                    {hasYoutube && hasSpotify && (
+                      <div className="mb-3">
+                        <SpotifyEmbed
+                          spotifyId={spotify.spotifyId}
+                          spotifyType={spotify.spotifyType}
+                          title={pod.title}
+                          compact
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-4 mt-auto">
+                      {hasYoutube && pod.youtubeUrl && (
+                        <a
+                          href={pod.youtubeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center text-sm text-[#005F63] font-medium hover:underline"
+                        >
+                          <PlayCircle size={16} className="mr-1.5" />
+                          Watch on YouTube
+                        </a>
+                      )}
+
+                      {hasSpotify && spotify.spotifyUrl && (
+                        <a
+                          href={spotify.spotifyUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center text-sm text-[#005F63] font-medium hover:underline"
+                        >
+                          <Headphones size={15} className="mr-1.5" />
+                          Listen on Spotify
+                        </a>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-              </ScrollReveal>
-            ))}
+                </ScrollReveal>
+              );
+            })}
           </div>
         )}
 

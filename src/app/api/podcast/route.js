@@ -9,6 +9,7 @@ import {
   extractYouTubeId,
   getTodayUtcDate,
   parsePodcastPublishDate,
+  parseSpotifyPodcastUrl,
 } from "@/lib/podcastUtils";
 
 // POST /api/podcast - Admin only
@@ -28,7 +29,7 @@ export async function POST(request) {
     }
 
     const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { success: false, message: "Invalid request payload" },
         { status: 400 }
@@ -38,23 +39,50 @@ export async function POST(request) {
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const youtubeUrl =
       typeof body.youtubeUrl === "string" ? body.youtubeUrl.trim() : "";
+    const rawSpotifyUrl =
+      typeof body.spotifyUrl === "string" ? body.spotifyUrl.trim() : "";
 
-    if (!title || !youtubeUrl) {
+    if (!title) {
       return NextResponse.json(
         {
           success: false,
-          message: "Title and youtubeUrl are required",
+          message: "Podcast title is required",
         },
         { status: 400 }
       );
     }
 
-    const youtubeId = extractYouTubeId(youtubeUrl);
-    if (!youtubeId) {
+    let youtubeId = "";
+    if (youtubeUrl) {
+      youtubeId = extractYouTubeId(youtubeUrl);
+      if (!youtubeId) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Please provide a valid YouTube URL",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const parsedSpotify = parseSpotifyPodcastUrl(rawSpotifyUrl);
+    if (parsedSpotify.error) {
       return NextResponse.json(
         {
           success: false,
-          message: "Please provide a valid YouTube URL",
+          message: parsedSpotify.error,
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!youtubeId && !parsedSpotify.spotifyId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Please provide at least one valid YouTube URL or Spotify episode/show URL",
         },
         { status: 400 }
       );
@@ -79,6 +107,9 @@ export async function POST(request) {
       title,
       youtubeUrl,
       youtubeId,
+      spotifyUrl: parsedSpotify.spotifyUrl,
+      spotifyId: parsedSpotify.spotifyId,
+      spotifyType: parsedSpotify.spotifyType,
       publishDate,
     });
     revalidatePath("/");
@@ -95,12 +126,11 @@ export async function POST(request) {
   } catch (error) {
     console.error("Error creating podcast:", error);
 
-    // Handle invalid YouTube URL error from pre('validate')
-    if (error.message === "Invalid YouTube URL") {
+    if (error.name === "ValidationError") {
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid YouTube URL",
+          message: error.message || "Invalid podcast data",
         },
         { status: 400 }
       );

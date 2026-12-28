@@ -1,5 +1,8 @@
 import mongoose from 'mongoose';
-import { extractYouTubeId } from '../lib/podcastUtils.js';
+import {
+  extractYouTubeId,
+  parseSpotifyPodcastUrl,
+} from '../lib/podcastUtils.js';
 
 const PodcastSchema = new mongoose.Schema({
   title: {
@@ -9,12 +12,28 @@ const PodcastSchema = new mongoose.Schema({
 
   youtubeUrl: {
     type: String,
-    required: true,
+    default: '',
   },
 
   youtubeId: {
     type: String,
-    required: true,
+    default: '',
+  },
+
+  spotifyUrl: {
+    type: String,
+    default: '',
+  },
+
+  spotifyId: {
+    type: String,
+    default: '',
+  },
+
+  spotifyType: {
+    type: String,
+    enum: ['episode', 'show', ''],
+    default: '',
   },
 
   publishDate: {
@@ -27,10 +46,38 @@ const PodcastSchema = new mongoose.Schema({
   },
 });
 
-
 PodcastSchema.pre('validate', function () {
-  if (this.youtubeUrl) {
+  if (typeof this.youtubeUrl === 'string' && this.youtubeUrl.trim()) {
+    this.youtubeUrl = this.youtubeUrl.trim();
     this.youtubeId = extractYouTubeId(this.youtubeUrl);
+    if (!this.youtubeId) {
+      this.invalidate('youtubeUrl', 'Invalid YouTube URL');
+    }
+  } else {
+    this.youtubeUrl = '';
+    this.youtubeId = '';
+  }
+
+  if (typeof this.spotifyUrl === 'string' && this.spotifyUrl.trim()) {
+    const parsedSpotify = parseSpotifyPodcastUrl(this.spotifyUrl);
+    if (parsedSpotify.error) {
+      this.invalidate('spotifyUrl', parsedSpotify.error);
+    } else {
+      this.spotifyUrl = parsedSpotify.spotifyUrl;
+      this.spotifyId = parsedSpotify.spotifyId;
+      this.spotifyType = parsedSpotify.spotifyType;
+    }
+  } else {
+    this.spotifyUrl = '';
+    this.spotifyId = '';
+    this.spotifyType = '';
+  }
+
+  if (!this.youtubeId && !this.spotifyId) {
+    this.invalidate(
+      'youtubeUrl',
+      'At least one valid YouTube URL or Spotify URL is required.'
+    );
   }
 });
 

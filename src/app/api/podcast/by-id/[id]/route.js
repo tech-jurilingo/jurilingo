@@ -8,6 +8,7 @@ import mongoose from "mongoose";
 import {
   extractYouTubeId,
   parsePodcastPublishDate,
+  parseSpotifyPodcastUrl,
   toPodcastDateInputValue,
 } from "@/lib/podcastUtils";
 
@@ -124,25 +125,63 @@ async function handleUpdate(request, { params }, { partial }) {
       existing.title = title;
     }
 
-    if (!partial || has("youtubeUrl")) {
-      const youtubeUrl =
+    // Resolve next YouTube URL (preserve existing if omitted)
+    let nextYoutubeUrl = existing.youtubeUrl || "";
+    let nextYoutubeId = existing.youtubeId || extractYouTubeId(nextYoutubeUrl);
+    if (has("youtubeUrl")) {
+      const rawYt =
         typeof body.youtubeUrl === "string" ? body.youtubeUrl.trim() : "";
-      if (!youtubeUrl) {
-        return NextResponse.json(
-          { success: false, message: "YouTube URL is required" },
-          { status: 400 }
-        );
+      if (rawYt) {
+        const extracted = extractYouTubeId(rawYt);
+        if (!extracted) {
+          return NextResponse.json(
+            { success: false, message: "Please provide a valid YouTube URL" },
+            { status: 400 }
+          );
+        }
+        nextYoutubeUrl = rawYt;
+        nextYoutubeId = extracted;
+      } else {
+        nextYoutubeUrl = "";
+        nextYoutubeId = "";
       }
-      const youtubeId = extractYouTubeId(youtubeUrl);
-      if (!youtubeId) {
-        return NextResponse.json(
-          { success: false, message: "Please provide a valid YouTube URL" },
-          { status: 400 }
-        );
-      }
-      existing.youtubeUrl = youtubeUrl;
-      existing.youtubeId = youtubeId;
     }
+
+    // Resolve next Spotify URL (preserve existing if omitted; empty string clears it)
+    let nextSpotifyUrl = existing.spotifyUrl || "";
+    let nextSpotifyId = existing.spotifyId || "";
+    let nextSpotifyType = existing.spotifyType || "";
+    if (has("spotifyUrl")) {
+      const rawSp =
+        typeof body.spotifyUrl === "string" ? body.spotifyUrl.trim() : "";
+      const parsedSp = parseSpotifyPodcastUrl(rawSp);
+      if (parsedSp.error) {
+        return NextResponse.json(
+          { success: false, message: parsedSp.error },
+          { status: 400 }
+        );
+      }
+      nextSpotifyUrl = parsedSp.spotifyUrl;
+      nextSpotifyId = parsedSp.spotifyId;
+      nextSpotifyType = parsedSp.spotifyType;
+    }
+
+    if (!nextYoutubeId && !nextSpotifyId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "At least one valid YouTube URL or Spotify episode/show URL is required",
+        },
+        { status: 400 }
+      );
+    }
+
+    existing.youtubeUrl = nextYoutubeUrl;
+    existing.youtubeId = nextYoutubeId;
+    existing.spotifyUrl = nextSpotifyUrl;
+    existing.spotifyId = nextSpotifyId;
+    existing.spotifyType = nextSpotifyType;
 
     // Never overwrite existing publication date unless an explicit new date is provided.
     if (

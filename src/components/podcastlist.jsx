@@ -2,14 +2,16 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Youtube, Trash2, Calendar, Pencil } from "lucide-react";
+import { Youtube, Trash2, Calendar, Pencil, Headphones, ExternalLink } from "lucide-react";
 import LiteYouTubeEmbed from "@/components/LiteYouTubeEmbed";
+import SpotifyEmbed from "@/components/SpotifyEmbed";
 import { useAuth } from "@/app/contexts/AuthContext";
 import ScrollReveal from "@/components/ScrollReveal";
 import {
   extractYouTubeId,
   formatPodcastDate,
   getEffectivePodcastDate,
+  resolvePodcastSpotifyData,
 } from "@/lib/podcastUtils";
 
 const PodcastsList = ({ initialPodcasts = null }) => {
@@ -144,39 +146,88 @@ const PodcastsList = ({ initialPodcasts = null }) => {
             {podcasts.map((podcast, index) => {
               const videoId =
                 podcast.youtubeId || extractYouTubeId(podcast.youtubeUrl || "");
+              const spotify = resolvePodcastSpotifyData(podcast);
+              const hasYoutube = Boolean(videoId);
+              const hasSpotify = Boolean(spotify.spotifyId);
 
               return (
                 <ScrollReveal key={podcast._id} delayMs={(index % 3) * 60} className="h-full">
                 <div
                   className="jl-card h-full bg-white rounded-xl shadow-md overflow-hidden flex flex-col border border-gray-100"
                 >
-                  {/* Video Player Area (Lightweight Click-to-Play Facade) */}
-                  <div className="aspect-video w-full bg-black relative group">
-                    {videoId ? (
+                  {/* Primary Media Area: YouTube when present, otherwise Spotify */}
+                  {hasYoutube ? (
+                    <div className="aspect-video w-full bg-black relative group">
                       <LiteYouTubeEmbed videoId={videoId} title={podcast.title} />
-                    ) : (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-400">
-                        <Youtube size={40} className="mb-2 opacity-40" />
-                        <span className="text-xs">Invalid YouTube URL</span>
-                      </div>
-                    )}
-                  </div>
+                    </div>
+                  ) : hasSpotify ? (
+                    <div className="w-full bg-[#002B36] p-3">
+                      <SpotifyEmbed
+                        spotifyId={spotify.spotifyId}
+                        spotifyType={spotify.spotifyType}
+                        title={podcast.title}
+                        compact={false}
+                      />
+                    </div>
+                  ) : (
+                    <div className="aspect-video w-full bg-black relative flex flex-col items-center justify-center text-gray-400">
+                      <Youtube size={40} className="mb-2 opacity-40" />
+                      <span className="text-xs">Media unavailable</span>
+                    </div>
+                  )}
 
                   {/* Content Area */}
                   <div className="p-5 grow flex flex-col">
-                    <div className="flex items-center text-xs text-[#E3B65B] font-bold uppercase tracking-wider mb-2">
-                      <Youtube size={14} className="mr-1" />
-                      Episode
+                    <div className="flex items-center gap-2 text-xs text-[#E3B65B] font-bold uppercase tracking-wider mb-2">
+                      {hasYoutube ? (
+                        <Youtube size={14} className="shrink-0" />
+                      ) : (
+                        <Headphones size={14} className="shrink-0" />
+                      )}
+                      <span>
+                        {hasYoutube && hasSpotify
+                          ? "Video & Audio Episode"
+                          : hasSpotify
+                          ? "Spotify Episode"
+                          : "Episode"}
+                      </span>
                     </div>
-                    <h3 className="text-lg font-bold text-[#002B36] mb-2 line-clamp-2 leading-tight">
+                    <h3 className="text-lg font-bold text-[#002B36] mb-3 line-clamp-2 leading-tight">
                       {podcast.title}
                     </h3>
 
+                    {/* Compact Spotify Player for Dual-Platform Episodes */}
+                    {hasYoutube && hasSpotify && (
+                      <div className="mb-4">
+                        <SpotifyEmbed
+                          spotifyId={spotify.spotifyId}
+                          spotifyType={spotify.spotifyType}
+                          title={podcast.title}
+                          compact
+                        />
+                      </div>
+                    )}
+
                     {/* Footer of card */}
                     <div className="mt-auto pt-4 border-t border-gray-50">
-                      <div className="flex items-center text-xs text-gray-500 mb-3">
-                        <Calendar size={13} className="mr-1.5 text-[#E3B65B] shrink-0" />
-                        <span>{formatDate(podcast)}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 mb-3">
+                        <span className="inline-flex items-center">
+                          <Calendar size={13} className="mr-1.5 text-[#E3B65B] shrink-0" />
+                          <span>{formatDate(podcast)}</span>
+                        </span>
+
+                        {hasSpotify && spotify.spotifyUrl && (
+                          <a
+                            href={spotify.spotifyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#005F63] font-semibold hover:underline"
+                          >
+                            <Headphones size={13} />
+                            Listen on Spotify
+                            <ExternalLink size={11} />
+                          </a>
+                        )}
                       </div>
 
                       {/* Admin Edit & Delete Buttons */}

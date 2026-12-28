@@ -2,7 +2,11 @@ import dbConnect from "./db.js";
 import Announcement from "../models/Announcement.js";
 import Podcast from "../models/Podcast.js";
 import TeamMember from "../models/TeamMember.js";
-import { buildPodcastSortPipeline, extractYouTubeId } from "./podcastUtils.js";
+import {
+  buildPodcastSortPipeline,
+  extractYouTubeId,
+  resolvePodcastSpotifyData,
+} from "./podcastUtils.js";
 
 const PUBLIC_ANNOUNCEMENT_FILTER = {
   status: { $nin: ["draft", "unpublished"] },
@@ -55,14 +59,20 @@ export async function getPublicPodcastsList() {
     await dbConnect();
     const raw = await Podcast.aggregate(buildPodcastSortPipeline());
 
-    return raw.map((p) => ({
-      _id: String(p._id),
-      title: String(p.title || ""),
-      youtubeUrl: String(p.youtubeUrl || ""),
-      youtubeId: String(p.youtubeId || extractYouTubeId(p.youtubeUrl || "")),
-      publishDate: p.publishDate ? new Date(p.publishDate).toISOString() : null,
-      createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
-    }));
+    return raw.map((p) => {
+      const spotify = resolvePodcastSpotifyData(p);
+      return {
+        _id: String(p._id),
+        title: String(p.title || ""),
+        youtubeUrl: String(p.youtubeUrl || ""),
+        youtubeId: String(p.youtubeId || extractYouTubeId(p.youtubeUrl || "")),
+        spotifyUrl: spotify.spotifyUrl,
+        spotifyId: spotify.spotifyId,
+        spotifyType: spotify.spotifyType,
+        publishDate: p.publishDate ? new Date(p.publishDate).toISOString() : null,
+        createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
+      };
+    });
   } catch (error) {
     console.error("Server podcasts load error:", error?.message || "Unknown");
     return null;

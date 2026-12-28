@@ -1,15 +1,25 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calendar, Link as LinkIcon, PlayCircle, Save, ArrowLeft } from "lucide-react";
+import {
+  Calendar,
+  Link as LinkIcon,
+  PlayCircle,
+  Save,
+  ArrowLeft,
+  Headphones,
+} from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/contexts/AuthContext";
+import SpotifyEmbed from "@/components/SpotifyEmbed";
 import {
   extractYouTubeId,
   formatPodcastDate,
   getEffectivePodcastDate,
+  parseSpotifyPodcastUrl,
+  resolvePodcastSpotifyData,
   toPodcastDateInputValue,
 } from "@/lib/podcastUtils";
 
@@ -20,9 +30,12 @@ const PodcastEditor = ({ podcastId = null }) => {
 
   const [title, setTitle] = useState("");
   const [youtubeLink, setYoutubeLink] = useState("");
+  const [spotifyLink, setSpotifyLink] = useState("");
   const [publishDate, setPublishDate] = useState("");
   const [initialPublishDate, setInitialPublishDate] = useState("");
   const [previewId, setPreviewId] = useState(null);
+  const [spotifyPreview, setSpotifyPreview] = useState(null);
+  const [spotifyInputError, setSpotifyInputError] = useState("");
   const [isLoadingExisting, setIsLoadingExisting] = useState(isEditing);
   const [loadError, setLoadError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -59,12 +72,23 @@ const PodcastEditor = ({ podcastId = null }) => {
         if (!cancelled) {
           const pod = data.podcast;
           const loadedUrl = pod.youtubeUrl || "";
+          const spotify = resolvePodcastSpotifyData(pod);
           const effectiveDate = getEffectivePodcastDate(pod);
           const dateInput = toPodcastDateInputValue(effectiveDate);
 
           setTitle(pod.title || "");
           setYoutubeLink(loadedUrl);
           setPreviewId(pod.youtubeId || extractYouTubeId(loadedUrl) || null);
+          setSpotifyLink(spotify.spotifyUrl || pod.spotifyUrl || "");
+          setSpotifyPreview(
+            spotify.spotifyId
+              ? {
+                  spotifyId: spotify.spotifyId,
+                  spotifyType: spotify.spotifyType,
+                }
+              : null
+          );
+          setSpotifyInputError("");
           setPublishDate(dateInput);
           setInitialPublishDate(dateInput);
         }
@@ -97,18 +121,69 @@ const PodcastEditor = ({ podcastId = null }) => {
     setPreviewId(extracted || null);
   };
 
+  // Validate Spotify URL for live preview (backend also validates & extracts)
+  const handleSpotifyChange = (e) => {
+    const url = e.target.value;
+    setSpotifyLink(url);
+    setError("");
+    setSuccessMessage("");
+
+    if (!url.trim()) {
+      setSpotifyPreview(null);
+      setSpotifyInputError("");
+      return;
+    }
+
+    const parsed = parseSpotifyPodcastUrl(url);
+    if (parsed.error) {
+      setSpotifyPreview(null);
+      setSpotifyInputError(parsed.error);
+    } else if (!parsed.empty) {
+      setSpotifyPreview({
+        spotifyId: parsed.spotifyId,
+        spotifyType: parsed.spotifyType,
+      });
+      setSpotifyInputError("");
+    }
+  };
+
   const handleSubmit = async () => {
     setError("");
     setSuccessMessage("");
 
-    if (!title.trim() || !youtubeLink.trim()) {
-      setError("Please enter a title and a YouTube link.");
+    const trimmedTitle = title.trim();
+    const trimmedYoutube = youtubeLink.trim();
+    const trimmedSpotify = spotifyLink.trim();
+
+    if (!trimmedTitle) {
+      setError("Please enter a podcast title.");
       return;
     }
 
+    if (!trimmedYoutube && !trimmedSpotify) {
+      setError(
+        "Please provide at least one valid YouTube link or Spotify episode/show link."
+      );
+      return;
+    }
+
+    if (trimmedYoutube && !extractYouTubeId(trimmedYoutube)) {
+      setError("Please provide a valid YouTube URL.");
+      return;
+    }
+
+    if (trimmedSpotify) {
+      const parsedSpotify = parseSpotifyPodcastUrl(trimmedSpotify);
+      if (parsedSpotify.error) {
+        setError(parsedSpotify.error);
+        return;
+      }
+    }
+
     const payload = {
-      title: title.trim(),
-      youtubeUrl: youtubeLink.trim(),
+      title: trimmedTitle,
+      youtubeUrl: trimmedYoutube,
+      spotifyUrl: trimmedSpotify,
     };
 
     if (isEditing) {
@@ -150,8 +225,25 @@ const PodcastEditor = ({ podcastId = null }) => {
           const updatedDateInput = toPodcastDateInputValue(
             getEffectivePodcastDate(updatedPod)
           );
+          const updatedSpotify = resolvePodcastSpotifyData(updatedPod);
           setPublishDate(updatedDateInput);
           setInitialPublishDate(updatedDateInput);
+          setYoutubeLink(updatedPod.youtubeUrl || "");
+          setPreviewId(
+            updatedPod.youtubeId ||
+              extractYouTubeId(updatedPod.youtubeUrl || "") ||
+              null
+          );
+          setSpotifyLink(updatedSpotify.spotifyUrl || "");
+          setSpotifyPreview(
+            updatedSpotify.spotifyId
+              ? {
+                  spotifyId: updatedSpotify.spotifyId,
+                  spotifyType: updatedSpotify.spotifyType,
+                }
+              : null
+          );
+          setSpotifyInputError("");
         }
         setSuccessMessage(data?.message || "Podcast updated successfully.");
         router.refresh();
@@ -159,8 +251,11 @@ const PodcastEditor = ({ podcastId = null }) => {
         setSuccessMessage(data?.message || "Podcast created successfully.");
         setTitle("");
         setYoutubeLink("");
+        setSpotifyLink("");
         setPublishDate("");
         setPreviewId(null);
+        setSpotifyPreview(null);
+        setSpotifyInputError("");
       }
     } catch (err) {
       console.error(
@@ -357,7 +452,8 @@ const PodcastEditor = ({ podcastId = null }) => {
               htmlFor="podcast-youtube-url"
               className="block text-sm font-bold text-gray-700 mb-2"
             >
-              YouTube Video Link
+              YouTube Video Link{" "}
+              <span className="font-normal text-gray-400">(Optional if Spotify provided)</span>
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -373,8 +469,56 @@ const PodcastEditor = ({ podcastId = null }) => {
               />
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              Paste a valid YouTube URL to see a preview.
+              You can provide a YouTube link, a Spotify link below, or both (at least one is required).
             </p>
+          </div>
+
+          {/* Spotify Episode / Show Link Input */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label
+                htmlFor="podcast-spotify-url"
+                className="block text-sm font-bold text-gray-700"
+              >
+                Spotify Episode / Show Link{" "}
+                <span className="font-normal text-gray-400">(Optional)</span>
+              </label>
+              {spotifyLink && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSpotifyLink("");
+                    setSpotifyPreview(null);
+                    setSpotifyInputError("");
+                    setError("");
+                    setSuccessMessage("");
+                  }}
+                  className="text-xs font-medium text-gray-500 hover:text-gray-700"
+                >
+                  Clear Spotify link
+                </button>
+              )}
+            </div>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Headphones size={20} className="text-gray-400" />
+              </div>
+              <input
+                id="podcast-spotify-url"
+                type="url"
+                placeholder="https://open.spotify.com/episode/..."
+                value={spotifyLink}
+                onChange={handleSpotifyChange}
+                className="jl-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-md text-gray-800 placeholder-gray-300 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none"
+              />
+            </div>
+            {spotifyInputError ? (
+              <p className="text-xs text-red-600 mt-2">{spotifyInputError}</p>
+            ) : (
+              <p className="text-xs text-gray-500 mt-2">
+                Paste an official Spotify episode or show URL (e.g., https://open.spotify.com/episode/... or /show/...).
+              </p>
+            )}
           </div>
 
           {/* Error / Success */}
@@ -389,28 +533,49 @@ const PodcastEditor = ({ podcastId = null }) => {
             </p>
           )}
 
-          {/* Video Preview Area */}
-          {previewId ? (
-            <div className="mt-4 bg-gray-50 rounded-lg p-4 border border-gray-200">
-              <h3 className="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
-                <PlayCircle size={16} className="text-[#005F63]" />
-                Video Preview
-              </h3>
-              <div className="aspect-video w-full rounded-md overflow-hidden bg-black shadow-sm">
-                <iframe
-                  width="100%"
-                  height="100%"
-                  src={`https://www.youtube.com/embed/${previewId}`}
-                  title="YouTube video preview"
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                ></iframe>
-              </div>
+          {/* Media Preview Area */}
+          {previewId || spotifyPreview ? (
+            <div className="space-y-4">
+              {previewId && (
+                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                  <h3 className="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                    <PlayCircle size={16} className="text-[#005F63]" />
+                    YouTube Video Preview
+                  </h3>
+                  <div className="aspect-video w-full rounded-md overflow-hidden bg-black shadow-sm">
+                    <iframe
+                      width="100%"
+                      height="100%"
+                      src={`https://www.youtube.com/embed/${previewId}`}
+                      title="YouTube video preview"
+                      frameBorder="0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    ></iframe>
+                  </div>
+                </div>
+              )}
+
+              {spotifyPreview && (
+                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                  <h3 className="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                    <Headphones size={16} className="text-[#005F63]" />
+                    Spotify Player Preview
+                  </h3>
+                  <SpotifyEmbed
+                    spotifyId={spotifyPreview.spotifyId}
+                    spotifyType={spotifyPreview.spotifyType}
+                    title={title || "Spotify Preview"}
+                    compact={Boolean(previewId)}
+                  />
+                </div>
+              )}
             </div>
           ) : (
             <div className="mt-4 h-48 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-400">
-              <span className="text-sm">Video preview will appear here</span>
+              <span className="text-sm">
+                YouTube or Spotify preview will appear here
+              </span>
             </div>
           )}
 

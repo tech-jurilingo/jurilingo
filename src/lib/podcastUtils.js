@@ -6,6 +6,142 @@
  */
 
 const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+const SPOTIFY_ID_REGEX = /^[a-zA-Z0-9]{22}$/;
+const SPOTIFY_PATH_REGEX =
+  /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(episode|show)\/([a-zA-Z0-9]{22})\/?$/i;
+
+/**
+ * Builds an official Spotify embed URL strictly from a validated type and 22-char ID.
+ * Never accepts or trusts a client-supplied iframe URL.
+ */
+export function buildSpotifyEmbedUrl(spotifyType, spotifyId) {
+  const type = typeof spotifyType === "string" ? spotifyType.toLowerCase() : "";
+  const id = typeof spotifyId === "string" ? spotifyId.trim() : "";
+  if ((type !== "episode" && type !== "show") || !SPOTIFY_ID_REGEX.test(id)) {
+    return "";
+  }
+  return `https://open.spotify.com/embed/${type}/${id}?utm_source=generator`;
+}
+
+/**
+ * Builds a clean canonical public Spotify URL from validated type and ID.
+ */
+export function buildSpotifyPublicUrl(spotifyType, spotifyId) {
+  const type = typeof spotifyType === "string" ? spotifyType.toLowerCase() : "";
+  const id = typeof spotifyId === "string" ? spotifyId.trim() : "";
+  if ((type !== "episode" && type !== "show") || !SPOTIFY_ID_REGEX.test(id)) {
+    return "";
+  }
+  return `https://open.spotify.com/${type}/${id}`;
+}
+
+/**
+ * Strictly validates and parses official Spotify episode/show URLs:
+ * - https://open.spotify.com/episode/{id}
+ * - https://open.spotify.com/show/{id}
+ * - Localised variants such as https://open.spotify.com/intl-in/episode/{id}
+ * Rejects non-HTTPS protocols, unrelated hosts, and non-episode/show paths.
+ */
+export function parseSpotifyPodcastUrl(rawUrl) {
+  if (rawUrl === undefined || rawUrl === null || rawUrl === "") {
+    return {
+      empty: true,
+      spotifyUrl: "",
+      spotifyId: "",
+      spotifyType: "",
+      embedUrl: "",
+    };
+  }
+
+  if (typeof rawUrl !== "string") {
+    return { error: "Please provide a valid Spotify episode or show URL." };
+  }
+
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return {
+      empty: true,
+      spotifyUrl: "",
+      spotifyId: "",
+      spotifyType: "",
+      embedUrl: "",
+    };
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { error: "Please provide a valid Spotify episode or show URL." };
+  }
+
+  if (parsed.protocol !== "https:") {
+    return { error: "Spotify URL must use https:// protocol." };
+  }
+
+  if (parsed.hostname.toLowerCase() !== "open.spotify.com") {
+    return {
+      error: "Spotify URL must be an official open.spotify.com episode or show link.",
+    };
+  }
+
+  const pathMatch = parsed.pathname.match(SPOTIFY_PATH_REGEX);
+  if (!pathMatch) {
+    return {
+      error:
+        "Spotify URL must point to a valid episode (open.spotify.com/episode/...) or show (open.spotify.com/show/...).",
+    };
+  }
+
+  const spotifyType = pathMatch[1].toLowerCase();
+  const spotifyId = pathMatch[2];
+  const spotifyUrl = buildSpotifyPublicUrl(spotifyType, spotifyId);
+  const embedUrl = buildSpotifyEmbedUrl(spotifyType, spotifyId);
+
+  return {
+    empty: false,
+    spotifyUrl,
+    spotifyId,
+    spotifyType,
+    embedUrl,
+  };
+}
+
+/**
+ * Resolves validated Spotify info from a podcast object (using stored ID/type or URL fallback).
+ * Always derives embedUrl strictly from validated type + 22-char ID.
+ */
+export function resolvePodcastSpotifyData(podcast) {
+  if (!podcast) {
+    return { spotifyUrl: "", spotifyId: "", spotifyType: "", embedUrl: "" };
+  }
+
+  const directEmbed = buildSpotifyEmbedUrl(podcast.spotifyType, podcast.spotifyId);
+  if (directEmbed) {
+    const spotifyType = String(podcast.spotifyType).toLowerCase();
+    const spotifyId = String(podcast.spotifyId).trim();
+    return {
+      spotifyUrl: buildSpotifyPublicUrl(spotifyType, spotifyId),
+      spotifyId,
+      spotifyType,
+      embedUrl: directEmbed,
+    };
+  }
+
+  if (podcast.spotifyUrl) {
+    const parsed = parseSpotifyPodcastUrl(podcast.spotifyUrl);
+    if (!parsed.error && !parsed.empty) {
+      return {
+        spotifyUrl: parsed.spotifyUrl,
+        spotifyId: parsed.spotifyId,
+        spotifyType: parsed.spotifyType,
+        embedUrl: parsed.embedUrl,
+      };
+    }
+  }
+
+  return { spotifyUrl: "", spotifyId: "", spotifyType: "", embedUrl: "" };
+}
 
 /**
  * Extracts an 11-character YouTube video ID from common YouTube URL formats
@@ -169,6 +305,9 @@ export function buildPodcastSortPipeline({ limit = null } = {}) {
         title: 1,
         youtubeUrl: 1,
         youtubeId: 1,
+        spotifyUrl: 1,
+        spotifyId: 1,
+        spotifyType: 1,
         publishDate: 1,
         createdAt: 1,
       },
