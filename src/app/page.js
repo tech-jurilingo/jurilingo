@@ -4,7 +4,6 @@ import AnnouncementsSection from "@/components/announcementssection";
 import RecentBlogs from "@/components/RecentBlogs";
 import RecentCompetitions from "@/components/recentcompetition";
 import Features from "@/components/features";
-import CTASection from "@/components/ctasection";
 import RecentPodcasts from "@/components/recentpodcast";
 import Footer from "@/components/footer";
 import { getHomepageData } from "@/lib/homepageData";
@@ -25,7 +24,6 @@ export default async function HomePage() {
         <RecentCompetitions initialEvents={events} />
         <Features />
         <RecentPodcasts initialPodcasts={podcasts} />
-        <CTASection />
       </main>
 
       <Footer />
