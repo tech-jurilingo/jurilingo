@@ -2,9 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { PlayCircle, Mic2, ChevronRight } from 'lucide-react';
+import { PlayCircle, Mic2, ChevronRight, Calendar } from 'lucide-react';
 import LiteYouTubeEmbed from '@/components/LiteYouTubeEmbed';
 import ScrollReveal from '@/components/ScrollReveal';
+import {
+  formatPodcastDate,
+  getEffectivePodcastDate,
+} from '@/lib/podcastUtils';
 
 const RecentPodcasts = ({ initialPodcasts = null }) => {
   const colors = {
@@ -127,6 +131,12 @@ const RecentPodcasts = ({ initialPodcasts = null }) => {
 
                 {/* Content */}
                 <div className="p-5 grow flex flex-col">
+                  {getEffectivePodcastDate(pod) && (
+                    <div className="flex items-center text-xs text-[#C59D5F] font-bold uppercase tracking-wider mb-2">
+                      <Calendar size={13} className="mr-1.5 text-[#E3B65B] shrink-0" />
+                      <span>{formatPodcastDate(getEffectivePodcastDate(pod))}</span>
+                    </div>
+                  )}
                   <h3 className="text-lg font-bold text-gray-800 mb-3 line-clamp-2">
                     {pod.title}
                   </h3>

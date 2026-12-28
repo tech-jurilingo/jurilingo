@@ -1,14 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
-import { Link as LinkIcon, PlayCircle, Save } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Calendar, Link as LinkIcon, PlayCircle, Save, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/app/contexts/AuthContext";
+import {
+  extractYouTubeId,
+  formatPodcastDate,
+  getEffectivePodcastDate,
+  toPodcastDateInputValue,
+} from "@/lib/podcastUtils";
 
-const PodcastEditor = () => {
+const PodcastEditor = ({ podcastId = null }) => {
+  const isEditing = Boolean(podcastId);
+  const router = useRouter();
+  const { loading: authLoading, isAdmin } = useAuth();
+
   const [title, setTitle] = useState("");
   const [youtubeLink, setYoutubeLink] = useState("");
+  const [publishDate, setPublishDate] = useState("");
+  const [initialPublishDate, setInitialPublishDate] = useState("");
   const [previewId, setPreviewId] = useState(null);
+  const [isLoadingExisting, setIsLoadingExisting] = useState(isEditing);
+  const [loadError, setLoadError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -19,66 +35,210 @@ const PodcastEditor = () => {
     bg: "#F5F5F0",
   };
 
-  // Extract YouTube ID for preview only (not sent to backend)
+  // Load existing podcast data when in Edit mode
+  useEffect(() => {
+    if (!isEditing) return;
+
+    let cancelled = false;
+
+    const loadPodcast = async () => {
+      try {
+        setIsLoadingExisting(true);
+        setLoadError("");
+
+        const res = await fetch(`/api/podcast/by-id/${encodeURIComponent(podcastId)}`, {
+          cache: "no-store",
+          credentials: "include",
+        });
+        const data = await res.json().catch(() => null);
+
+        if (!res.ok || !data?.success || !data.podcast) {
+          throw new Error(data?.message || "Failed to load podcast.");
+        }
+
+        if (!cancelled) {
+          const pod = data.podcast;
+          const loadedUrl = pod.youtubeUrl || "";
+          const effectiveDate = getEffectivePodcastDate(pod);
+          const dateInput = toPodcastDateInputValue(effectiveDate);
+
+          setTitle(pod.title || "");
+          setYoutubeLink(loadedUrl);
+          setPreviewId(pod.youtubeId || extractYouTubeId(loadedUrl) || null);
+          setPublishDate(dateInput);
+          setInitialPublishDate(dateInput);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(err.message || "Unable to load podcast for editing.");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingExisting(false);
+        }
+      }
+    };
+
+    loadPodcast();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditing, podcastId]);
+
+  // Extract YouTube ID for preview only (backend also validates & extracts)
   const handleLinkChange = (e) => {
     const url = e.target.value;
     setYoutubeLink(url);
     setError("");
     setSuccessMessage("");
 
-    const regExp =
-      /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
-    const match = url.match(regExp);
-
-    if (match && match[2].length === 11) {
-      setPreviewId(match[2]);
-    } else {
-      setPreviewId(null);
-    }
+    const extracted = extractYouTubeId(url);
+    setPreviewId(extracted || null);
   };
 
   const handleSubmit = async () => {
     setError("");
     setSuccessMessage("");
 
-    if (!title || !youtubeLink) {
+    if (!title.trim() || !youtubeLink.trim()) {
       setError("Please enter a title and a YouTube link.");
       return;
+    }
+
+    const payload = {
+      title: title.trim(),
+      youtubeUrl: youtubeLink.trim(),
+    };
+
+    if (isEditing) {
+      // Never overwrite an existing podcast's publication date unless explicitly changed
+      if (publishDate && publishDate !== initialPublishDate) {
+        payload.publishDate = publishDate;
+      }
+    } else if (publishDate) {
+      payload.publishDate = publishDate;
     }
 
     setIsSubmitting(true);
 
     try {
-      const res = await fetch("/api/podcast", {
-        method: "POST",
+      const endpoint = isEditing
+        ? `/api/podcast/by-id/${encodeURIComponent(podcastId)}`
+        : "/api/podcast";
+
+      const res = await fetch(endpoint, {
+        method: isEditing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          youtubeUrl: youtubeLink, // ✅ only these two go to DB
-        }),
+        credentials: "include",
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
-        setError(data?.message || "Failed to create podcast.");
-        setIsSubmitting(false);
+        setError(
+          data?.message ||
+            (isEditing ? "Failed to update podcast." : "Failed to create podcast.")
+        );
         return;
       }
 
-      setSuccessMessage(data?.message || "Podcast created successfully.");
-
-      // Optional: reset form
-      setTitle("");
-      setYoutubeLink("");
-      setPreviewId(null);
+      if (isEditing) {
+        const updatedPod = data?.podcast;
+        if (updatedPod) {
+          const updatedDateInput = toPodcastDateInputValue(
+            getEffectivePodcastDate(updatedPod)
+          );
+          setPublishDate(updatedDateInput);
+          setInitialPublishDate(updatedDateInput);
+        }
+        setSuccessMessage(data?.message || "Podcast updated successfully.");
+        router.refresh();
+      } else {
+        setSuccessMessage(data?.message || "Podcast created successfully.");
+        setTitle("");
+        setYoutubeLink("");
+        setPublishDate("");
+        setPreviewId(null);
+      }
     } catch (err) {
-      console.error("Error creating podcast:", err);
-      setError("Server error while creating podcast.");
+      console.error(
+        isEditing ? "Error updating podcast:" : "Error creating podcast:",
+        err
+      );
+      setError(
+        isEditing
+          ? "Server error while updating podcast."
+          : "Server error while creating podcast."
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  if (authLoading || isLoadingExisting) {
+    return (
+      <div
+        className="grow w-full py-12 px-4 md:px-8"
+        style={{ backgroundColor: colors.bg }}
+      >
+        <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-8 space-y-6">
+          <div className="h-8 jl-shimmer rounded w-1/3" />
+          <div className="h-12 jl-shimmer rounded w-full" />
+          <div className="h-12 jl-shimmer rounded w-full" />
+          <div className="h-12 jl-shimmer rounded w-1/2" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div
+        className="grow w-full py-16 px-4 md:px-8"
+        style={{ backgroundColor: colors.bg }}
+      >
+        <div className="max-w-xl mx-auto bg-white rounded-xl shadow-md p-8 text-center">
+          <h2 className="text-2xl font-bold font-serif text-[#002B36] mb-3">
+            Admin Access Required
+          </h2>
+          <p className="text-gray-600 text-sm mb-6">
+            Only administrators can {isEditing ? "edit" : "post"} podcasts.
+          </p>
+          <Link
+            href="/podcasts"
+            className="jl-btn inline-flex items-center gap-2 px-6 py-2.5 rounded-md font-bold text-white"
+            style={{ backgroundColor: colors.teal }}
+          >
+            <ArrowLeft size={16} />
+            Back to Podcasts
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div
+        className="grow w-full py-16 px-4 md:px-8"
+        style={{ backgroundColor: colors.bg }}
+      >
+        <div className="max-w-xl mx-auto bg-white rounded-xl shadow-md p-8 text-center">
+          <p className="text-red-600 mb-6">{loadError}</p>
+          <Link
+            href="/podcasts"
+            className="jl-btn inline-flex items-center gap-2 px-6 py-2.5 rounded-md font-bold text-white"
+            style={{ backgroundColor: colors.teal }}
+          >
+            <ArrowLeft size={16} />
+            Back to Podcasts
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -90,31 +250,37 @@ const PodcastEditor = () => {
         <div className="px-8 py-6 border-b border-gray-100 flex justify-between items-center">
           <div>
             <h2 className="text-2xl font-bold font-serif text-[#002B36]">
-              Post New Podcast
+              {isEditing ? "Edit Podcast" : "Post New Podcast"}
             </h2>
             <p className="text-sm text-gray-500">
-              Share a moot court recording or legal discussion
+              {isEditing
+                ? "Update podcast details or adjust its publication date"
+                : "Share a moot court recording or legal discussion"}
             </p>
           </div>
-            <div className="hidden sm:block">
-              <Image
-                src="/logo.png"
-                alt="JuriLingo Logo"
-                width={80}
-                height={80}
-                priority
-              />
-            </div>
+          <div className="hidden sm:block">
+            <Image
+              src="/logo.png"
+              alt="JuriLingo Logo"
+              width={80}
+              height={80}
+              priority
+            />
+          </div>
         </div>
 
         {/* Form Container */}
         <div className="p-8 space-y-8">
           {/* Title Input */}
           <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">
+            <label
+              htmlFor="podcast-title"
+              className="block text-sm font-bold text-gray-700 mb-2"
+            >
               Podcast Title
             </label>
             <input
+              id="podcast-title"
               type="text"
               placeholder="E.g., The Future of International Law"
               value={title}
@@ -123,13 +289,74 @@ const PodcastEditor = () => {
                 setError("");
                 setSuccessMessage("");
               }}
-              className="w-full text-xl font-medium text-gray-800 placeholder-gray-300 border border-gray-300 rounded-md px-4 py-3 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none transition-all"
+              className="jl-input w-full text-xl font-medium text-gray-800 placeholder-gray-300 border border-gray-300 rounded-md px-4 py-3 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none"
             />
+          </div>
+
+          {/* Publication Date Input (Past or Future Allowed) */}
+          <div>
+            <label
+              htmlFor="podcast-publish-date"
+              className="block text-sm font-bold text-gray-700 mb-2"
+            >
+              Publication Date
+            </label>
+            <div className="relative flex items-center gap-3">
+              <div className="relative flex-1">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Calendar size={18} className="text-gray-400" />
+                </div>
+                <input
+                  id="podcast-publish-date"
+                  type="date"
+                  value={publishDate}
+                  onChange={(e) => {
+                    setPublishDate(e.target.value);
+                    setError("");
+                    setSuccessMessage("");
+                  }}
+                  className="jl-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-md text-gray-800 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none"
+                />
+              </div>
+
+              {isEditing && initialPublishDate && publishDate !== initialPublishDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublishDate(initialPublishDate);
+                    setError("");
+                  }}
+                  className="text-xs font-semibold text-[#005F63] hover:underline shrink-0"
+                >
+                  Reset to original
+                </button>
+              )}
+
+              {!isEditing && publishDate && (
+                <button
+                  type="button"
+                  onClick={() => setPublishDate("")}
+                  className="text-xs font-medium text-gray-500 hover:text-gray-700 shrink-0"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-gray-500 mt-2">
+              {isEditing
+                ? `Current publication date: ${
+                    formatPodcastDate(initialPublishDate, "Not set")
+                  }. Leave unchanged to preserve the existing publication date.`
+                : "Choose any past or future publication date, or leave blank to use today's date."}
+            </p>
           </div>
 
           {/* YouTube Link Input */}
           <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">
+            <label
+              htmlFor="podcast-youtube-url"
+              className="block text-sm font-bold text-gray-700 mb-2"
+            >
               YouTube Video Link
             </label>
             <div className="relative">
@@ -137,11 +364,12 @@ const PodcastEditor = () => {
                 <LinkIcon size={20} className="text-gray-400" />
               </div>
               <input
+                id="podcast-youtube-url"
                 type="url"
                 placeholder="https://www.youtube.com/watch?v=..."
                 value={youtubeLink}
                 onChange={handleLinkChange}
-                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-md text-gray-800 placeholder-gray-300 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none transition-all"
+                className="jl-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-md text-gray-800 placeholder-gray-300 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none"
               />
             </div>
             <p className="text-xs text-gray-500 mt-2">
@@ -189,19 +417,26 @@ const PodcastEditor = () => {
           {/* Actions */}
           <div className="flex justify-end gap-4 pt-4 border-t border-gray-100">
             <Link
-              href="/"
-              className="px-6 py-2 rounded-md font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+              href={isEditing ? "/podcasts" : "/"}
+              className="jl-btn px-6 py-2 rounded-md font-medium text-gray-600 hover:bg-gray-100"
             >
               Cancel
             </Link>
             <button
+              type="button"
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="px-8 py-2 rounded-md font-bold text-[#005F63] shadow-sm hover:shadow-md transform hover:-translate-y-0.5 transition-all flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="jl-btn px-8 py-2 rounded-md font-bold text-[#005F63] shadow-sm hover:shadow-md flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ backgroundColor: colors.gold }}
             >
               <Save size={18} />
-              {isSubmitting ? "Posting..." : "Post Podcast"}
+              {isSubmitting
+                ? isEditing
+                  ? "Saving..."
+                  : "Posting..."
+                : isEditing
+                ? "Save Changes"
+                : "Post Podcast"}
             </button>
           </div>
         </div>

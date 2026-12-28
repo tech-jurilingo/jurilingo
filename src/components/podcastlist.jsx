@@ -1,10 +1,16 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Youtube, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Youtube, Trash2, Calendar, Pencil } from "lucide-react";
 import LiteYouTubeEmbed from "@/components/LiteYouTubeEmbed";
 import { useAuth } from "@/app/contexts/AuthContext";
 import ScrollReveal from "@/components/ScrollReveal";
+import {
+  extractYouTubeId,
+  formatPodcastDate,
+  getEffectivePodcastDate,
+} from "@/lib/podcastUtils";
 
 const PodcastsList = ({ initialPodcasts = null }) => {
   const hasInitialData = Array.isArray(initialPodcasts);
@@ -72,6 +78,7 @@ const PodcastsList = ({ initialPodcasts = null }) => {
     try {
       const response = await fetch(`/api/podcast/by-id/${podcastId}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
 
       const data = await response.json();
@@ -91,17 +98,8 @@ const PodcastsList = ({ initialPodcasts = null }) => {
     }
   };
 
-  const formatDate = (value) => {
-    if (!value) return "N/A";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return "N/A";
-
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-
-    return `${dd}-${mm}-${yyyy}`;
-  };
+  const formatDate = (podcast) =>
+    formatPodcastDate(getEffectivePodcastDate(podcast), "N/A");
 
   return (
     <div
@@ -145,12 +143,7 @@ const PodcastsList = ({ initialPodcasts = null }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {podcasts.map((podcast, index) => {
               const videoId =
-                podcast.youtubeId ||
-                (typeof podcast.youtubeUrl === "string"
-                  ? (podcast.youtubeUrl.match(
-                      /(?:youtube\.com\/.*v=|youtu\.be\/)([^&#]+)/,
-                    ) || [])[1]
-                  : null);
+                podcast.youtubeId || extractYouTubeId(podcast.youtubeUrl || "");
 
               return (
                 <ScrollReveal key={podcast._id} delayMs={(index % 3) * 60} className="h-full">
@@ -181,20 +174,32 @@ const PodcastsList = ({ initialPodcasts = null }) => {
 
                     {/* Footer of card */}
                     <div className="mt-auto pt-4 border-t border-gray-50">
-                      <div className="flex justify-between items-center text-xs text-gray-400 mb-3">
-                        <span>{formatDate(podcast.createdAt)}</span>
+                      <div className="flex items-center text-xs text-gray-500 mb-3">
+                        <Calendar size={13} className="mr-1.5 text-[#E3B65B] shrink-0" />
+                        <span>{formatDate(podcast)}</span>
                       </div>
 
-                      {/* Admin Delete Button */}
+                      {/* Admin Edit & Delete Buttons */}
                       {isAdmin && (
-                        <button
-                          onClick={() => handleDelete(podcast._id, podcast.title)}
-                          disabled={deletingId === podcast._id}
-                          className="jl-btn w-full py-2 rounded-md font-bold text-white hover:brightness-110 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-                        >
-                          <Trash2 size={14} />
-                          {deletingId === podcast._id ? 'Deleting...' : 'Delete Podcast'}
-                        </button>
+                        <div className="space-y-2">
+                          <Link
+                            href={`/podcasts/edit/${podcast._id}`}
+                            className="jl-btn w-full py-2 rounded-md font-bold text-white hover:brightness-110 flex items-center justify-center gap-2 text-sm"
+                            style={{ backgroundColor: colors.teal }}
+                          >
+                            <Pencil size={14} />
+                            Edit Podcast
+                          </Link>
+
+                          <button
+                            onClick={() => handleDelete(podcast._id, podcast.title)}
+                            disabled={deletingId === podcast._id}
+                            className="jl-btn w-full py-2 rounded-md font-bold text-white hover:brightness-110 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                          >
+                            <Trash2 size={14} />
+                            {deletingId === podcast._id ? 'Deleting...' : 'Delete Podcast'}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>

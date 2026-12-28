@@ -2,6 +2,7 @@ import dbConnect from "./db.js";
 import Announcement from "../models/Announcement.js";
 import Podcast from "../models/Podcast.js";
 import TeamMember from "../models/TeamMember.js";
+import { buildPodcastSortPipeline, extractYouTubeId } from "./podcastUtils.js";
 
 const PUBLIC_ANNOUNCEMENT_FILTER = {
   status: { $nin: ["draft", "unpublished"] },
@@ -52,16 +53,14 @@ export async function getPublicPodcastsList() {
 
   try {
     await dbConnect();
-    const raw = await Podcast.find()
-      .select("title youtubeUrl youtubeId createdAt")
-      .sort({ createdAt: -1 })
-      .lean();
+    const raw = await Podcast.aggregate(buildPodcastSortPipeline());
 
     return raw.map((p) => ({
       _id: String(p._id),
       title: String(p.title || ""),
       youtubeUrl: String(p.youtubeUrl || ""),
-      youtubeId: String(p.youtubeId || ""),
+      youtubeId: String(p.youtubeId || extractYouTubeId(p.youtubeUrl || "")),
+      publishDate: p.publishDate ? new Date(p.publishDate).toISOString() : null,
       createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
     }));
   } catch (error) {

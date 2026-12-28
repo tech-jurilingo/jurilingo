@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { extractYouTubeId } from '../lib/podcastUtils.js';
 
 const PodcastSchema = new mongoose.Schema({
   title: {
@@ -16,6 +17,10 @@ const PodcastSchema = new mongoose.Schema({
     required: true,
   },
 
+  publishDate: {
+    type: Date,
+  },
+
   createdAt: {
     type: Date,
     default: Date.now,
@@ -25,19 +30,13 @@ const PodcastSchema = new mongoose.Schema({
 
 PodcastSchema.pre('validate', function () {
   if (this.youtubeUrl) {
-    const match = this.youtubeUrl.match(
-      /(?:youtube\.com\/.*v=|youtu\.be\/)([^&#]+)/,
-    );
-    if (match && match[1]) {
-      this.youtubeId = match[1];
-    } else {
-      this.youtubeId = "";
-    }
+    this.youtubeId = extractYouTubeId(this.youtubeUrl);
   }
 });
 
-// Additive index for latest podcasts queries
+// Additive indexes for latest podcasts queries (preserving legacy createdAt index)
 PodcastSchema.index({ createdAt: -1 });
+PodcastSchema.index({ publishDate: -1, createdAt: -1 });
 
 const Podcast =
   mongoose.models.Podcast || mongoose.model('Podcast', PodcastSchema);

@@ -4,6 +4,12 @@ import dbConnect from "@/lib/db";
 import Podcast from "@/models/Podcast";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
+import {
+  buildPodcastSortPipeline,
+  extractYouTubeId,
+  getTodayUtcDate,
+  parsePodcastPublishDate,
+} from "@/lib/podcastUtils";
 
 // POST /api/podcast - Admin only
 export async function POST(request) {
@@ -21,8 +27,17 @@ export async function POST(request) {
       return adminCheck; // Return forbidden error
     }
 
-    const body = await request.json();
-    const { title, youtubeUrl } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { success: false, message: "Invalid request payload" },
+        { status: 400 }
+      );
+    }
+
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const youtubeUrl =
+      typeof body.youtubeUrl === "string" ? body.youtubeUrl.trim() : "";
 
     if (!title || !youtubeUrl) {
       return NextResponse.json(
@@ -34,9 +49,38 @@ export async function POST(request) {
       );
     }
 
+    const youtubeId = extractYouTubeId(youtubeUrl);
+    if (!youtubeId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Please provide a valid YouTube URL",
+        },
+        { status: 400 }
+      );
+    }
+
+    const parsedDate = parsePodcastPublishDate(body.publishDate);
+    if (parsedDate.error) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: parsedDate.error,
+        },
+        { status: 400 }
+      );
+    }
+
+    const publishDate = parsedDate.date || getTodayUtcDate();
+
     await dbConnect();
 
-    const podcast = await Podcast.create({ title, youtubeUrl });
+    const podcast = await Podcast.create({
+      title,
+      youtubeUrl,
+      youtubeId,
+      publishDate,
+    });
     revalidatePath("/");
     revalidatePath("/podcasts");
 
@@ -85,12 +129,9 @@ export async function GET(request) {
 
     await dbConnect();
 
-    let query = Podcast.find().sort({ createdAt: -1 });
-    if (limit) {
-      query = query.limit(limit);
-    }
-
-    const podcasts = await query.lean();
+    const podcasts = await Podcast.aggregate(
+      buildPodcastSortPipeline({ limit })
+    );
 
     return NextResponse.json(
       {

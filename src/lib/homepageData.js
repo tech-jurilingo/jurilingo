@@ -5,6 +5,7 @@ import Competition from "../models/Competition.js";
 import Podcast from "../models/Podcast.js";
 import { extractPlainText } from "./eventUtils.js";
 import { resolveEventIsPaid, toPublicEventObject } from "./paymentUtils.js";
+import { buildPodcastSortPipeline, extractYouTubeId } from "./podcastUtils.js";
 
 const PUBLIC_ANNOUNCEMENT_FILTER = {
   status: { $nin: ["draft", "unpublished"] },
@@ -105,18 +106,16 @@ export function serializeHomepageEvents(rawDocs = [], now = new Date()) {
  */
 export function serializeHomepagePodcasts(rawDocs = []) {
   return (rawDocs || []).map((pod) => {
-    const youtubeId =
-      pod.youtubeId ||
-      (typeof pod.youtubeUrl === "string"
-        ? (pod.youtubeUrl.match(/(?:youtube\.com\/.*v=|youtu\.be\/)([^&#]+)/) ||
-            [])[1] || ""
-        : "");
+    const youtubeId = pod.youtubeId || extractYouTubeId(pod.youtubeUrl || "");
 
     return {
       _id: String(pod._id),
       title: String(pod.title || ""),
       youtubeUrl: String(pod.youtubeUrl || ""),
       youtubeId: String(youtubeId || ""),
+      publishDate: pod.publishDate
+        ? new Date(pod.publishDate).toISOString()
+        : null,
       createdAt: pod.createdAt ? new Date(pod.createdAt).toISOString() : null,
     };
   });
@@ -169,11 +168,7 @@ export async function getHomepageData() {
           .limit(3)
           .lean(),
 
-        Podcast.find()
-          .select("title youtubeUrl youtubeId createdAt")
-          .sort({ createdAt: -1 })
-          .limit(3)
-          .lean(),
+        Podcast.aggregate(buildPodcastSortPipeline({ limit: 3 })),
       ]);
 
     return {
