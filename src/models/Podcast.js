@@ -54,6 +54,24 @@ const PodcastSchema = new mongoose.Schema({
     type: Date,
   },
 
+  likesCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+
+  commentsCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+
+  viewsCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+
   createdAt: {
     type: Date,
     default: Date.now,

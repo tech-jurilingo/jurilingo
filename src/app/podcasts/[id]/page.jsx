@@ -18,8 +18,10 @@ import LiteYouTubeEmbed from "@/components/LiteYouTubeEmbed";
 import SpotifyEmbed from "@/components/SpotifyEmbed";
 import PodcastShareBar from "@/components/PodcastShareBar";
 import PodcastDetailAdminActions from "@/components/PodcastDetailAdminActions";
+import PodcastEngagement from "@/components/PodcastEngagement";
 import { resolveServerSiteOrigin } from "@/lib/blogShare";
 import {
+  getInitialPodcastComments,
   getPodcastDetailById,
   getRelatedPodcasts,
 } from "@/lib/podcastServerData";
@@ -104,10 +106,11 @@ export default async function PodcastDetailPage({ params }) {
     origin: siteOrigin,
   });
 
-  const { items: relatedPodcasts, matchType } = await getRelatedPodcasts(
-    podcast,
-    3
-  );
+  const [{ items: relatedPodcasts, matchType }, initialCommentsData] =
+    await Promise.all([
+      getRelatedPodcasts(podcast, 3),
+      getInitialPodcastComments(podcast._id),
+    ]);
 
   const hasYoutube = Boolean(podcast.youtubeId);
   const hasSpotify = Boolean(podcast.spotifyId);
@@ -273,6 +276,18 @@ export default async function PodcastDetailPage({ params }) {
                 title={podcast.title}
                 description={metaDescription}
                 canonicalUrl={canonicalUrl}
+              />
+
+              {/* Engagement: Likes, Page Views & Paginated Comments */}
+              <PodcastEngagement
+                podcastId={podcast._id}
+                initialLikesCount={podcast.likesCount}
+                initialViewsCount={podcast.viewsCount}
+                initialCommentsCount={
+                  initialCommentsData.totalCount || podcast.commentsCount
+                }
+                initialComments={initialCommentsData.comments}
+                initialHasMore={initialCommentsData.hasMore}
               />
             </div>
           </article>

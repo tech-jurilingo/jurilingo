@@ -74,6 +74,8 @@ export async function getPublicPodcastsList() {
         spotifyUrl: spotify.spotifyUrl,
         spotifyId: spotify.spotifyId,
         spotifyType: spotify.spotifyType,
+        likesCount: Math.max(0, Number(p.likesCount) || 0),
+        viewsCount: Math.max(0, Number(p.viewsCount) || 0),
         publishDate: p.publishDate ? new Date(p.publishDate).toISOString() : null,
         createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
       };

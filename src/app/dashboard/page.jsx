@@ -12,6 +12,7 @@ import {
   IndianRupee,
   Megaphone,
   UsersRound,
+  MessageSquare,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -43,12 +44,17 @@ const AnnouncementManagement = dynamic(
   () => import('@/components/AnnouncementManagement'),
   { ssr: false, loading: AdminPanelSkeleton }
 );
+const PodcastCommentModeration = dynamic(
+  () => import('@/components/PodcastCommentModeration'),
+  { ssr: false, loading: AdminPanelSkeleton }
+);
 
 const ADMIN_TABS = [
   { id: 'payments', label: 'Payment Verification', icon: IndianRupee },
   { id: 'registrations', label: 'Website Registrations', icon: UserCheck },
   { id: 'team', label: 'Team Management', icon: UsersRound },
   { id: 'announcements', label: 'Announcements', icon: Megaphone },
+  { id: 'podcast-comments', label: 'Podcast Comments', icon: MessageSquare },
 ];
 
 /**
@@ -466,6 +472,10 @@ const UserDashboard = () => {
 
             {activeAdminTab === 'announcements' && (
               <AnnouncementManagement key={`announcements-${adminRefreshTick}`} />
+            )}
+
+            {activeAdminTab === 'podcast-comments' && (
+              <PodcastCommentModeration key={`podcast-comments-${adminRefreshTick}`} />
             )}
           </div>
         )}

@@ -502,6 +502,9 @@ export function buildPodcastSortPipeline({
       spotifyId: 1,
       spotifyType: 1,
       publishDate: 1,
+      likesCount: 1,
+      commentsCount: 1,
+      viewsCount: 1,
       createdAt: 1,
     },
   });

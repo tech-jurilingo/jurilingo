@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import Podcast from "@/models/Podcast";
+import PodcastLike from "@/models/PodcastLike";
+import PodcastComment from "@/models/PodcastComment";
+import PodcastView from "@/models/PodcastView";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
 import { verifyToken } from "@/middlewares/auth";
 import mongoose from "mongoose";
@@ -304,6 +307,13 @@ export async function DELETE(request, { params }) {
         { status: 404 }
       );
     }
+
+    // Clean up associated engagement documents so no orphaned likes, comments, or views remain
+    await Promise.all([
+      PodcastLike.deleteMany({ podcast: id }),
+      PodcastComment.deleteMany({ podcast: id }),
+      PodcastView.deleteMany({ podcast: id }),
+    ]);
 
     revalidatePath("/");
     revalidatePath("/podcasts");

@@ -14,6 +14,8 @@ import {
   ArrowUpDown,
   RotateCcw,
   ChevronRight,
+  Heart,
+  Eye,
 } from "lucide-react";
 import LiteYouTubeEmbed from "@/components/LiteYouTubeEmbed";
 import SpotifyEmbed from "@/components/SpotifyEmbed";
@@ -246,7 +248,7 @@ const PodcastsList = ({ initialPodcasts = null }) => {
 
           {/* Footer of card */}
           <div className="mt-auto pt-4 border-t border-gray-50">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 mb-2.5">
               <span className="inline-flex items-center">
                 <Calendar
                   size={13}
@@ -255,31 +257,44 @@ const PodcastsList = ({ initialPodcasts = null }) => {
                 <span>{formatDate(podcast)}</span>
               </span>
 
-              <div className="flex flex-wrap items-center gap-3">
-                {hasSpotify && spotify.spotifyUrl && (
-                  <a
-                    href={spotify.spotifyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#005F63] font-semibold hover:underline"
-                  >
-                    <Headphones size={13} />
-                    Listen on Spotify
-                    <ExternalLink size={11} />
-                  </a>
-                )}
-
-                <Link
-                  href={`/podcasts/${podcast._id}`}
-                  className="group inline-flex items-center gap-0.5 text-[#005F63] font-semibold hover:underline"
-                >
-                  View Episode
-                  <ChevronRight
-                    size={13}
-                    className="transition-transform duration-200 group-hover:translate-x-0.5"
-                  />
-                </Link>
+              <div className="flex items-center gap-3 text-gray-500">
+                <span className="inline-flex items-center gap-1">
+                  <Heart size={13} className="text-gray-400" />
+                  {Math.max(0, Number(podcast.likesCount) || 0)}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Eye size={13} className="text-gray-400" />
+                  {Math.max(0, Number(podcast.viewsCount) || 0)}
+                </span>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
+              {hasSpotify && spotify.spotifyUrl ? (
+                <a
+                  href={spotify.spotifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#005F63] font-semibold hover:underline"
+                >
+                  <Headphones size={13} />
+                  Listen on Spotify
+                  <ExternalLink size={11} />
+                </a>
+              ) : (
+                <span />
+              )}
+
+              <Link
+                href={`/podcasts/${podcast._id}`}
+                className="group inline-flex items-center gap-0.5 text-[#005F63] font-semibold hover:underline"
+              >
+                View Episode
+                <ChevronRight
+                  size={13}
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                />
+              </Link>
             </div>
 
             {/* Admin Edit & Delete Buttons */}
