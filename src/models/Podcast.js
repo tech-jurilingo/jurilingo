@@ -1,13 +1,21 @@
 import mongoose from 'mongoose';
 import {
+  PODCAST_CATEGORIES,
   extractYouTubeId,
   parseSpotifyPodcastUrl,
+  validatePodcastCategory,
 } from '../lib/podcastUtils.js';
 
 const PodcastSchema = new mongoose.Schema({
   title: {
     type: String,
     required: true,
+  },
+
+  category: {
+    type: String,
+    enum: [...PODCAST_CATEGORIES, ''],
+    default: '',
   },
 
   youtubeUrl: {
@@ -73,6 +81,17 @@ PodcastSchema.pre('validate', function () {
     this.spotifyType = '';
   }
 
+  if (this.category !== undefined && this.category !== null && this.category !== '') {
+    const checkedCategory = validatePodcastCategory(this.category);
+    if (checkedCategory.error) {
+      this.invalidate('category', checkedCategory.error);
+    } else {
+      this.category = checkedCategory.category;
+    }
+  } else {
+    this.category = '';
+  }
+
   if (!this.youtubeId && !this.spotifyId) {
     this.invalidate(
       'youtubeUrl',
@@ -81,9 +100,10 @@ PodcastSchema.pre('validate', function () {
   }
 });
 
-// Additive indexes for latest podcasts queries (preserving legacy createdAt index)
+// Additive indexes for latest podcasts and category-filtered queries
 PodcastSchema.index({ createdAt: -1 });
 PodcastSchema.index({ publishDate: -1, createdAt: -1 });
+PodcastSchema.index({ category: 1, publishDate: -1, createdAt: -1 });
 
 const Podcast =
   mongoose.models.Podcast || mongoose.model('Podcast', PodcastSchema);

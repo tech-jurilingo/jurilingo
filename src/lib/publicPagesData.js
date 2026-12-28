@@ -64,6 +64,7 @@ export async function getPublicPodcastsList() {
       return {
         _id: String(p._id),
         title: String(p.title || ""),
+        category: typeof p.category === "string" ? p.category : "",
         youtubeUrl: String(p.youtubeUrl || ""),
         youtubeId: String(p.youtubeId || extractYouTubeId(p.youtubeUrl || "")),
         spotifyUrl: spotify.spotifyUrl,

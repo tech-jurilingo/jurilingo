@@ -10,6 +10,7 @@ import {
   parsePodcastPublishDate,
   parseSpotifyPodcastUrl,
   toPodcastDateInputValue,
+  validatePodcastCategory,
 } from "@/lib/podcastUtils";
 
 // GET /api/podcast/by-id/:id
@@ -123,6 +124,18 @@ async function handleUpdate(request, { params }, { partial }) {
         );
       }
       existing.title = title;
+    }
+
+    // Preserve existing category unless explicitly provided in the update payload
+    if (has("category")) {
+      const checkedCategory = validatePodcastCategory(body.category);
+      if (checkedCategory.error) {
+        return NextResponse.json(
+          { success: false, message: checkedCategory.error },
+          { status: 400 }
+        );
+      }
+      existing.category = checkedCategory.category;
     }
 
     // Resolve next YouTube URL (preserve existing if omitted)

@@ -8,8 +8,11 @@ import {
   buildPodcastSortPipeline,
   extractYouTubeId,
   getTodayUtcDate,
+  normalizePodcastSort,
   parsePodcastPublishDate,
   parseSpotifyPodcastUrl,
+  sanitizePodcastSearchQuery,
+  validatePodcastCategory,
 } from "@/lib/podcastUtils";
 
 // POST /api/podcast - Admin only
@@ -88,6 +91,17 @@ export async function POST(request) {
       );
     }
 
+    const checkedCategory = validatePodcastCategory(body.category);
+    if (checkedCategory.error) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: checkedCategory.error,
+        },
+        { status: 400 }
+      );
+    }
+
     const parsedDate = parsePodcastPublishDate(body.publishDate);
     if (parsedDate.error) {
       return NextResponse.json(
@@ -105,6 +119,7 @@ export async function POST(request) {
 
     const podcast = await Podcast.create({
       title,
+      category: checkedCategory.category,
       youtubeUrl,
       youtubeId,
       spotifyUrl: parsedSpotify.spotifyUrl,
@@ -157,10 +172,32 @@ export async function GET(request) {
         ? Math.min(Math.max(parsedLimit, 1), 100)
         : null;
 
+    const rawCategory = searchParams.get("category") || "";
+    const categoryParam =
+      rawCategory.trim().toLowerCase() === "all" ? "" : rawCategory;
+    const checkedCategory = validatePodcastCategory(categoryParam);
+    if (checkedCategory.error) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: checkedCategory.error,
+        },
+        { status: 400 }
+      );
+    }
+
+    const q = sanitizePodcastSearchQuery(searchParams.get("q") || "");
+    const sort = normalizePodcastSort(searchParams.get("sort") || "latest");
+
     await dbConnect();
 
     const podcasts = await Podcast.aggregate(
-      buildPodcastSortPipeline({ limit })
+      buildPodcastSortPipeline({
+        category: checkedCategory.category,
+        q,
+        sort,
+        limit,
+      })
     );
 
     return NextResponse.json(

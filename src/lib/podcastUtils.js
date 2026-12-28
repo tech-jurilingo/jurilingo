@@ -10,6 +10,77 @@ const SPOTIFY_ID_REGEX = /^[a-zA-Z0-9]{22}$/;
 const SPOTIFY_PATH_REGEX =
   /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(episode|show)\/([a-zA-Z0-9]{22})\/?$/i;
 
+export const PODCAST_CATEGORIES = [
+  "Legal Voices",
+  "Expert Interviews",
+  "Case Discussions",
+  "Legal Awareness",
+  "Student Conversations",
+];
+
+const PODCAST_CATEGORY_SET = new Set(PODCAST_CATEGORIES);
+
+export const PODCAST_SORT_OPTIONS = [
+  { value: "latest", label: "Latest First" },
+  { value: "oldest", label: "Oldest First" },
+  { value: "az", label: "Alphabetical (A–Z)" },
+];
+
+const PODCAST_SORT_SET = new Set(PODCAST_SORT_OPTIONS.map((o) => o.value));
+
+export const MAX_PODCAST_SEARCH_LENGTH = 100;
+
+/**
+ * Validates an optional podcast category against the central allowlist.
+ * Empty/omitted values are valid (optional field; never auto-assigns a category).
+ */
+export function validatePodcastCategory(raw) {
+  if (raw === undefined || raw === null || raw === "") {
+    return { empty: true, category: "" };
+  }
+
+  if (typeof raw !== "string") {
+    return { error: "Invalid podcast category." };
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { empty: true, category: "" };
+  }
+
+  if (!PODCAST_CATEGORY_SET.has(trimmed)) {
+    return {
+      error: `Invalid category. Choose one of: ${PODCAST_CATEGORIES.join(", ")}.`,
+    };
+  }
+
+  return { empty: false, category: trimmed };
+}
+
+/**
+ * Normalizes a sort parameter against the strict allowlist (latest | oldest | az).
+ */
+export function normalizePodcastSort(raw) {
+  if (typeof raw !== "string") return "latest";
+  const cleaned = raw.trim().toLowerCase();
+  return PODCAST_SORT_SET.has(cleaned) ? cleaned : "latest";
+}
+
+/**
+ * Sanitizes a user search string safely (trimmed, length-capped).
+ */
+export function sanitizePodcastSearchQuery(raw) {
+  if (typeof raw !== "string") return "";
+  return raw.trim().slice(0, MAX_PODCAST_SEARCH_LENGTH);
+}
+
+/**
+ * Escapes regex metacharacters to prevent ReDoS on server-side search queries.
+ */
+export function escapePodcastRegex(value = "") {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /**
  * Builds an official Spotify embed URL strictly from a validated type and 22-char ID.
  * Never accepts or trusts a client-supplied iframe URL.
@@ -281,38 +352,86 @@ export function toPodcastDateInputValue(value) {
 }
 
 /**
- * Builds the MongoDB aggregation pipeline that sorts podcasts by their
- * effective publication date (publishDate || createdAt) descending,
- * ensuring legacy records without publishDate sort accurately alongside
- * backdated or future-dated records.
+ * Builds the MongoDB aggregation pipeline that filters and sorts podcasts safely:
+ * - Supports optional exact category filter, escaped case-insensitive title search,
+ *   and sort modes: "latest" (default), "oldest", or "az" (case-insensitive A-Z).
+ * - Always uses effective publication date (publishDate || createdAt) for date sorting,
+ *   preserving full backward compatibility with legacy records.
  */
-export function buildPodcastSortPipeline({ limit = null } = {}) {
-  const pipeline = [
-    {
-      $addFields: {
-        effectivePublishDate: { $ifNull: ["$publishDate", "$createdAt"] },
+export function buildPodcastSortPipeline({
+  category = "",
+  q = "",
+  sort = "latest",
+  limit = null,
+} = {}) {
+  const pipeline = [];
+  const match = {};
+
+  const checkedCategory = validatePodcastCategory(category);
+  if (!checkedCategory.error && !checkedCategory.empty) {
+    match.category = checkedCategory.category;
+  }
+
+  const cleanQuery = sanitizePodcastSearchQuery(q);
+  if (cleanQuery) {
+    match.title = {
+      $regex: escapePodcastRegex(cleanQuery),
+      $options: "i",
+    };
+  }
+
+  if (Object.keys(match).length > 0) {
+    pipeline.push({ $match: match });
+  }
+
+  const normalizedSort = normalizePodcastSort(sort);
+  const addFields = {
+    effectivePublishDate: { $ifNull: ["$publishDate", "$createdAt"] },
+  };
+  if (normalizedSort === "az") {
+    addFields.titleSortKey = { $toLower: { $ifNull: ["$title", ""] } };
+  }
+  pipeline.push({ $addFields: addFields });
+
+  if (normalizedSort === "oldest") {
+    pipeline.push({
+      $sort: {
+        effectivePublishDate: 1,
+        createdAt: 1,
+        _id: 1,
       },
-    },
-    {
+    });
+  } else if (normalizedSort === "az") {
+    pipeline.push({
+      $sort: {
+        titleSortKey: 1,
+        effectivePublishDate: -1,
+        _id: -1,
+      },
+    });
+  } else {
+    pipeline.push({
       $sort: {
         effectivePublishDate: -1,
         createdAt: -1,
         _id: -1,
       },
+    });
+  }
+
+  pipeline.push({
+    $project: {
+      title: 1,
+      category: 1,
+      youtubeUrl: 1,
+      youtubeId: 1,
+      spotifyUrl: 1,
+      spotifyId: 1,
+      spotifyType: 1,
+      publishDate: 1,
+      createdAt: 1,
     },
-    {
-      $project: {
-        title: 1,
-        youtubeUrl: 1,
-        youtubeId: 1,
-        spotifyUrl: 1,
-        spotifyId: 1,
-        spotifyType: 1,
-        publishDate: 1,
-        createdAt: 1,
-      },
-    },
-  ];
+  });
 
   if (limit && Number.isFinite(limit) && limit > 0) {
     pipeline.push({ $limit: limit });
@@ -322,16 +441,72 @@ export function buildPodcastSortPipeline({ limit = null } = {}) {
 }
 
 /**
- * Pure-JS sorter mirroring the MongoDB pipeline for unit testing and fallback sorting.
+ * Pure-JS sorter mirroring the MongoDB pipeline for unit testing and client-side sorting.
  */
-export function sortPodcastsByEffectiveDate(podcasts = []) {
+export function sortPodcastsByEffectiveDate(podcasts = [], sort = "latest") {
+  const normalizedSort = normalizePodcastSort(sort);
+
   return [...podcasts].sort((a, b) => {
     const aTime = new Date(getEffectivePodcastDate(a) || 0).getTime() || 0;
     const bTime = new Date(getEffectivePodcastDate(b) || 0).getTime() || 0;
-    if (bTime !== aTime) return bTime - aTime;
-
     const aCreated = new Date(a?.createdAt || 0).getTime() || 0;
     const bCreated = new Date(b?.createdAt || 0).getTime() || 0;
+
+    if (normalizedSort === "az") {
+      const titleCmp = String(a?.title || "").localeCompare(
+        String(b?.title || ""),
+        undefined,
+        { sensitivity: "base" }
+      );
+      if (titleCmp !== 0) return titleCmp;
+      if (bTime !== aTime) return bTime - aTime;
+      return bCreated - aCreated;
+    }
+
+    if (normalizedSort === "oldest") {
+      if (aTime !== bTime) return aTime - bTime;
+      return aCreated - bCreated;
+    }
+
+    if (bTime !== aTime) return bTime - aTime;
     return bCreated - aCreated;
   });
+}
+
+/**
+ * Instant client-side discovery filter & sort helper over the SSR-preloaded podcast list.
+ * - Filters by exact category when selected (all legacy/uncategorized records appear under "all").
+ * - Searches by podcast title (case-insensitive substring match).
+ * - Sorts by latest, oldest, or alphabetical (A-Z) using publishDate || createdAt.
+ */
+export function filterAndSortPodcasts(
+  podcasts = [],
+  { category = "all", query = "", sort = "latest" } = {}
+) {
+  const cleanQuery = sanitizePodcastSearchQuery(query).toLowerCase();
+  const activeCategory =
+    category && category !== "all" && PODCAST_CATEGORY_SET.has(category)
+      ? category
+      : "all";
+
+  const filtered = (podcasts || []).filter((pod) => {
+    if (!pod) return false;
+
+    if (activeCategory !== "all") {
+      if (String(pod.category || "") !== activeCategory) {
+        return false;
+      }
+    }
+
+    if (cleanQuery) {
+      const title = String(pod.title || "").toLowerCase();
+      if (!title.includes(cleanQuery)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  return sortPodcastsByEffectiveDate(filtered, sort);
 }

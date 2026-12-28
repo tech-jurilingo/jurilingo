@@ -8,6 +8,7 @@ import {
   Save,
   ArrowLeft,
   Headphones,
+  Tag,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -15,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/contexts/AuthContext";
 import SpotifyEmbed from "@/components/SpotifyEmbed";
 import {
+  PODCAST_CATEGORIES,
   extractYouTubeId,
   formatPodcastDate,
   getEffectivePodcastDate,
@@ -29,6 +31,8 @@ const PodcastEditor = ({ podcastId = null }) => {
   const { loading: authLoading, isAdmin } = useAuth();
 
   const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("");
+  const [initialCategory, setInitialCategory] = useState("");
   const [youtubeLink, setYoutubeLink] = useState("");
   const [spotifyLink, setSpotifyLink] = useState("");
   const [publishDate, setPublishDate] = useState("");
@@ -77,6 +81,8 @@ const PodcastEditor = ({ podcastId = null }) => {
           const dateInput = toPodcastDateInputValue(effectiveDate);
 
           setTitle(pod.title || "");
+          setCategory(pod.category || "");
+          setInitialCategory(pod.category || "");
           setYoutubeLink(loadedUrl);
           setPreviewId(pod.youtubeId || extractYouTubeId(loadedUrl) || null);
           setSpotifyLink(spotify.spotifyUrl || pod.spotifyUrl || "");
@@ -187,12 +193,20 @@ const PodcastEditor = ({ podcastId = null }) => {
     };
 
     if (isEditing) {
-      // Never overwrite an existing podcast's publication date unless explicitly changed
+      // Never overwrite existing category or publication date unless explicitly changed
+      if (category !== initialCategory) {
+        payload.category = category;
+      }
       if (publishDate && publishDate !== initialPublishDate) {
         payload.publishDate = publishDate;
       }
-    } else if (publishDate) {
-      payload.publishDate = publishDate;
+    } else {
+      if (category) {
+        payload.category = category;
+      }
+      if (publishDate) {
+        payload.publishDate = publishDate;
+      }
     }
 
     setIsSubmitting(true);
@@ -228,6 +242,8 @@ const PodcastEditor = ({ podcastId = null }) => {
           const updatedSpotify = resolvePodcastSpotifyData(updatedPod);
           setPublishDate(updatedDateInput);
           setInitialPublishDate(updatedDateInput);
+          setCategory(updatedPod.category || "");
+          setInitialCategory(updatedPod.category || "");
           setYoutubeLink(updatedPod.youtubeUrl || "");
           setPreviewId(
             updatedPod.youtubeId ||
@@ -250,6 +266,7 @@ const PodcastEditor = ({ podcastId = null }) => {
       } else {
         setSuccessMessage(data?.message || "Podcast created successfully.");
         setTitle("");
+        setCategory("");
         setYoutubeLink("");
         setSpotifyLink("");
         setPublishDate("");
@@ -386,6 +403,42 @@ const PodcastEditor = ({ podcastId = null }) => {
               }}
               className="jl-input w-full text-xl font-medium text-gray-800 placeholder-gray-300 border border-gray-300 rounded-md px-4 py-3 focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none"
             />
+          </div>
+
+          {/* Category Input (Optional — starts unselected) */}
+          <div>
+            <label
+              htmlFor="podcast-category"
+              className="block text-sm font-bold text-gray-700 mb-2"
+            >
+              Category{" "}
+              <span className="font-normal text-gray-400">(Optional)</span>
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Tag size={18} className="text-gray-400" />
+              </div>
+              <select
+                id="podcast-category"
+                value={category}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setError("");
+                  setSuccessMessage("");
+                }}
+                className="jl-input w-full pl-10 pr-4 py-3 border border-gray-300 rounded-md text-gray-800 bg-white focus:border-[#E3B65B] focus:ring-1 focus:ring-[#E3B65B] focus:outline-none"
+              >
+                <option value="">Select a category (Optional)</option>
+                {PODCAST_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-xs text-gray-500 mt-2">
+              Optional — helps visitors filter episodes by topic on the Podcasts page.
+            </p>
           </div>
 
           {/* Publication Date Input (Past or Future Allowed) */}
