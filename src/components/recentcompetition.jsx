@@ -5,6 +5,7 @@ import { Calendar, IndianRupee, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { formatEventDate } from '@/lib/eventUtils';
 import { resolveEventIsPaid } from '@/lib/paymentUtils';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const RecentCompetitions = ({ initialEvents = null }) => {
   const colors = {
@@ -78,9 +79,9 @@ const RecentCompetitions = ({ initialEvents = null }) => {
 
           <Link
             href="/events"
-            className="hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline shrink-0"
+            className="group hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline shrink-0"
           >
-            View All Events <ChevronRight size={17} />
+            View All Events <ChevronRight size={17} className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
         </div>
 
@@ -89,12 +90,12 @@ const RecentCompetitions = ({ initialEvents = null }) => {
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 animate-pulse h-64"
+                className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 h-64"
               >
-                <div className="h-5 bg-gray-200 rounded w-1/3 mb-4" />
-                <div className="h-6 bg-gray-200 rounded w-3/4 mb-4" />
-                <div className="h-4 bg-gray-200 rounded w-full mb-2" />
-                <div className="h-4 bg-gray-200 rounded w-2/3" />
+                <div className="h-5 jl-shimmer rounded w-1/3 mb-4" />
+                <div className="h-6 jl-shimmer rounded w-3/4 mb-4" />
+                <div className="h-4 jl-shimmer rounded w-full mb-2" />
+                <div className="h-4 jl-shimmer rounded w-2/3" />
               </div>
             ))}
           </div>
@@ -114,7 +115,7 @@ const RecentCompetitions = ({ initialEvents = null }) => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {competitions.map((comp) => {
+            {competitions.map((comp, index) => {
               const isPaid = resolveEventIsPaid(comp);
               const startText = formatEventDate(comp.startDate, { month: 'short' });
               const endText = formatEventDate(comp.endDate, { month: 'short' });
@@ -126,9 +127,9 @@ const RecentCompetitions = ({ initialEvents = null }) => {
               });
 
               return (
+                <ScrollReveal key={comp._id} delayMs={index * 60} className="h-full">
                 <article
-                  key={comp._id}
-                  className="bg-white rounded-xl p-6 shadow-sm hover:shadow-lg transition-all border border-gray-100 flex flex-col"
+                  className="jl-card h-full bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col"
                 >
                   <div className="mb-4">
                     <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -213,7 +214,7 @@ const RecentCompetitions = ({ initialEvents = null }) => {
 
                   <Link
                     href={`/events/by-id/${comp._id}`}
-                    className="w-full py-2.5 rounded-md font-bold text-white text-sm transition-colors hover:brightness-110 text-center block mt-auto"
+                    className="jl-btn w-full py-2.5 rounded-md font-bold text-white text-sm hover:brightness-110 text-center block mt-auto"
                     style={{ backgroundColor: colors.teal }}
                   >
                     {comp.registrationOpen !== false
@@ -221,6 +222,7 @@ const RecentCompetitions = ({ initialEvents = null }) => {
                       : 'View Details'}
                   </Link>
                 </article>
+                </ScrollReveal>
               );
             })}
           </div>

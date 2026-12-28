@@ -4,6 +4,7 @@ import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
+import { serializeBlogListItems } from "@/lib/blogServerData";
 
 // POST /api/blog - Admin only
 export async function POST(request) {
@@ -49,6 +50,7 @@ export async function POST(request) {
 
     const blog = await Blog.create(blogData);
     revalidatePath("/");
+    revalidatePath("/blogs");
 
     return NextResponse.json(
       {
@@ -70,18 +72,29 @@ export async function POST(request) {
   }
 }
 
-// GET /api/blog - Public
-export async function GET(request) {
+// GET /api/blog - Public (lean projection with server-computed excerpts, excludes comments)
+export async function GET() {
   try {
     await dbConnect();
 
-    // Sort by publishDate instead of createdAt for display
-    const blogs = await Blog.find().sort({ publishDate: -1 });
+    const rawBlogs = await Blog.find()
+      .select("title author content publishDate createdAt likes viewCount")
+      .sort({ publishDate: -1, createdAt: -1 })
+      .lean();
 
-    return NextResponse.json({
-      success: true,
-      blogs,
-    });
+    const blogs = serializeBlogListItems(rawBlogs);
+
+    return NextResponse.json(
+      {
+        success: true,
+        blogs,
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        },
+      }
+    );
   } catch (error) {
     console.error("Error fetching blogs:", error);
     return NextResponse.json(

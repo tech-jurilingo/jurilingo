@@ -1,6 +1,7 @@
 import React from 'react';
 import Image from 'next/image';
 import { GraduationCap, Lightbulb } from 'lucide-react';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const AboutFounder = () => {
   const colors = { teal: '#005F63', gold: '#E3B65B', bg: '#F5F5F0' };
@@ -19,7 +20,7 @@ const AboutFounder = () => {
                 fill
                 sizes="160px"
                 priority
-                className="object-cover rounded-full"
+                className="jl-img-fade object-cover rounded-full"
               />
             </div>
 
@@ -55,9 +56,11 @@ const AboutFounder = () => {
                 She launched JuriLingo in May 2023 with this conviction at its core. What began as a space to share her reflections on legal developments has grown into a platform built around inclusivity, intellectual growth, and practical exposure. Her own experiences of finding her way, seeking guidance, and building confidence inform the platform&apos;s mission to support students.
               </p>
 
-              <div className="p-6 bg-[#F5F5F0] rounded-xl border-l-4 border-[#005F63] italic text-gray-800">
-                &quot;Through JuriLingo, I hope to create the kind of environment I once looked for: one that breaks down complex ideas, encourages critical thinking, and opens doors to opportunities that shape future lawyers.&quot;
-              </div>
+              <ScrollReveal>
+                <div className="p-6 bg-[#F5F5F0] rounded-xl border-l-4 border-[#005F63] italic text-gray-800">
+                  &quot;Through JuriLingo, I hope to create the kind of environment I once looked for: one that breaks down complex ideas, encourages critical thinking, and opens doors to opportunities that shape future lawyers.&quot;
+                </div>
+              </ScrollReveal>
             </div>
           </div>
 

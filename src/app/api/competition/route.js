@@ -44,6 +44,8 @@ export async function POST(request) {
       participants: [],
     });
     revalidatePath("/");
+    revalidatePath("/events");
+    revalidatePath("/competitions");
 
     return NextResponse.json(
       {
@@ -79,7 +81,8 @@ export async function GET() {
       status: { $in: ["active", "inactive"] },
     })
       .select("+restrictedAccessLinks")
-      .sort({ endDate: 1 });
+      .sort({ endDate: 1 })
+      .lean();
 
     const competitions = rawCompetitions.map((doc) =>
       toPublicEventObject(doc, {
@@ -88,10 +91,17 @@ export async function GET() {
       })
     );
 
-    return NextResponse.json({
-      success: true,
-      competitions,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        competitions,
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        },
+      }
+    );
   } catch (error) {
     console.error("Error fetching events by status:", error);
     return NextResponse.json(

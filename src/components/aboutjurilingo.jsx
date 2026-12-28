@@ -1,7 +1,6 @@
-'use client';
-
 import React from 'react';
 import { Target, BookOpen, Mic, Gavel } from 'lucide-react';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const AboutJuriLingo = () => {
   const colors = { teal: '#005F63', gold: '#E3B65B', bg: '#F5F5F0' };
@@ -45,35 +44,41 @@ const AboutJuriLingo = () => {
 
         {/* Features Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="bg-white p-8 rounded-xl shadow-md border border-gray-100 hover:shadow-lg transition-all text-center">
-            <div className="w-16 h-16 rounded-full bg-[#005F63]/10 flex items-center justify-center mx-auto mb-6">
-              <BookOpen size={32} style={{ color: colors.teal }} />
+          <ScrollReveal delayMs={0} className="h-full">
+            <div className="group jl-card h-full bg-white p-8 rounded-xl shadow-md border border-gray-100 text-center">
+              <div className="w-16 h-16 rounded-full bg-[#005F63]/10 flex items-center justify-center mx-auto mb-6 transition-transform duration-200 group-hover:scale-105">
+                <BookOpen size={32} style={{ color: colors.teal }} />
+              </div>
+              <h3 className="text-xl font-bold text-[#002B36] mb-3">The Blog</h3>
+              <p className="text-gray-600">
+                Breaking down legal concepts and contemporary issues into thoughtful, digestible insights.
+              </p>
             </div>
-            <h3 className="text-xl font-bold text-[#002B36] mb-3">The Blog</h3>
-            <p className="text-gray-600">
-              Breaking down legal concepts and contemporary issues into thoughtful, digestible insights.
-            </p>
-          </div>
+          </ScrollReveal>
 
-          <div className="bg-white p-8 rounded-xl shadow-md border border-gray-100 hover:shadow-lg transition-all text-center">
-            <div className="w-16 h-16 rounded-full bg-[#005F63]/10 flex items-center justify-center mx-auto mb-6">
-              <Mic size={32} style={{ color: colors.teal }} />
+          <ScrollReveal delayMs={60} className="h-full">
+            <div className="group jl-card h-full bg-white p-8 rounded-xl shadow-md border border-gray-100 text-center">
+              <div className="w-16 h-16 rounded-full bg-[#005F63]/10 flex items-center justify-center mx-auto mb-6 transition-transform duration-200 group-hover:scale-105">
+                <Mic size={32} style={{ color: colors.teal }} />
+              </div>
+              <h3 className="text-xl font-bold text-[#002B36] mb-3">The Podcast</h3>
+              <p className="text-gray-600">
+                Conversations that add depth and perspective, turning complex themes into relatable discussions.
+              </p>
             </div>
-            <h3 className="text-xl font-bold text-[#002B36] mb-3">The Podcast</h3>
-            <p className="text-gray-600">
-              Conversations that add depth and perspective, turning complex themes into relatable discussions.
-            </p>
-          </div>
+          </ScrollReveal>
 
-          <div className="bg-white p-8 rounded-xl shadow-md border border-gray-100 hover:shadow-lg transition-all text-center">
-            <div className="w-16 h-16 rounded-full bg-[#005F63]/10 flex items-center justify-center mx-auto mb-6">
-              <Gavel size={32} style={{ color: colors.teal }} />
+          <ScrollReveal delayMs={120} className="h-full">
+            <div className="group jl-card h-full bg-white p-8 rounded-xl shadow-md border border-gray-100 text-center">
+              <div className="w-16 h-16 rounded-full bg-[#005F63]/10 flex items-center justify-center mx-auto mb-6 transition-transform duration-200 group-hover:scale-105">
+                <Gavel size={32} style={{ color: colors.teal }} />
+              </div>
+              <h3 className="text-xl font-bold text-[#002B36] mb-3">Events Portal</h3>
+              <p className="text-gray-600">
+                A dedicated space for legal events, workshops, and competitions, especially beneficial for students seeking co-curricular opportunities.
+              </p>
             </div>
-            <h3 className="text-xl font-bold text-[#002B36] mb-3">Events Portal</h3>
-            <p className="text-gray-600">
-              A dedicated space for legal events, workshops, and competitions, especially beneficial for students seeking co-curricular opportunities.
-            </p>
-          </div>
+          </ScrollReveal>
         </div>
       </div>
     </div>

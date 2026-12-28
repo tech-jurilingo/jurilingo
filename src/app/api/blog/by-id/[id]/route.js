@@ -24,7 +24,7 @@ export async function GET(request, { params }) {
       );
     }
 
-    const blog = await Blog.findById(id);
+    const blog = await Blog.findById(id).select("-comments").lean();
 
     if (!blog) {
       return NextResponse.json(
@@ -95,6 +95,8 @@ export async function DELETE(request, { params }) {
     }
 
     revalidatePath("/");
+    revalidatePath("/blogs");
+    revalidatePath(`/blogs/view/${id}`);
 
     return NextResponse.json({
       success: true,

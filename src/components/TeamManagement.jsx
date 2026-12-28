@@ -26,7 +26,10 @@ export default function TeamManagement() {
   async function loadMembers() {
     try {
       setLoading(true);
-      const response = await fetch('/api/team', { cache: 'no-store' });
+      const response = await fetch('/api/team?scope=admin', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
       const data = await response.json();
 
       if (!response.ok) {
@@ -168,7 +171,7 @@ export default function TeamManagement() {
   }
 
   return (
-    <section className="bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-100">
+    <section className="jl-tab-panel bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-100">
       <div className="mb-6">
         <h3 className="text-xl font-bold text-[#002B36]">
           Team Management
@@ -199,7 +202,7 @@ export default function TeamManagement() {
             value={form.name}
             onChange={handleChange}
             required
-            className="w-full border rounded-lg p-3"
+            className="jl-input w-full border rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-[#005F63]/20 focus:border-[#005F63]"
             placeholder="Enter full name"
           />
         </div>
@@ -213,7 +216,7 @@ export default function TeamManagement() {
             value={form.role}
             onChange={handleChange}
             required
-            className="w-full border rounded-lg p-3"
+            className="jl-input w-full border rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-[#005F63]/20 focus:border-[#005F63]"
             placeholder="Enter designation"
           />
         </div>
@@ -228,7 +231,7 @@ export default function TeamManagement() {
             onChange={handleChange}
             required
             rows={5}
-            className="w-full border rounded-lg p-3"
+            className="jl-input w-full border rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-[#005F63]/20 focus:border-[#005F63]"
             placeholder="Write the member's biography"
           />
         </div>
@@ -241,7 +244,7 @@ export default function TeamManagement() {
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={(event) => setImage(event.target.files?.[0] || null)}
-            className="w-full border rounded-lg p-3"
+            className="jl-input w-full border rounded-lg p-3"
             required={!editingId}
           />
           <p className="text-xs text-gray-500 mt-1">
@@ -258,7 +261,7 @@ export default function TeamManagement() {
             name="displayOrder"
             value={form.displayOrder}
             onChange={handleChange}
-            className="w-full border rounded-lg p-3"
+            className="jl-input w-full border rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-[#005F63]/20 focus:border-[#005F63]"
           />
           <p className="text-xs text-gray-500 mt-1">
             Lower numbers appear first.
@@ -269,7 +272,7 @@ export default function TeamManagement() {
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-3 rounded-lg bg-[#005F63] text-white font-semibold hover:bg-[#00494c] disabled:opacity-50"
+            className="jl-btn px-5 py-3 rounded-lg bg-[#005F63] text-white font-semibold hover:bg-[#00494c] disabled:opacity-50"
           >
             {saving
               ? 'Saving...'
@@ -282,7 +285,7 @@ export default function TeamManagement() {
             <button
               type="button"
               onClick={resetForm}
-              className="px-5 py-3 rounded-lg bg-gray-100 text-gray-700"
+              className="jl-btn px-5 py-3 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200"
             >
               Cancel Editing
             </button>
@@ -296,7 +299,10 @@ export default function TeamManagement() {
         </h4>
 
         {loading ? (
-          <p className="text-gray-500">Loading team members...</p>
+          <div className="space-y-3">
+            <div className="h-20 jl-shimmer rounded-lg" />
+            <div className="h-20 jl-shimmer rounded-lg" />
+          </div>
         ) : members.length === 0 ? (
           <p className="text-gray-500">No team members found.</p>
         ) : (
@@ -326,7 +332,7 @@ export default function TeamManagement() {
                   <button
                     type="button"
                     onClick={() => startEditing(member)}
-                    className="px-4 py-2 rounded-lg bg-blue-50 text-blue-800 text-sm font-medium"
+                    className="jl-btn px-4 py-2 rounded-lg bg-blue-50 text-blue-800 hover:bg-blue-100 text-sm font-medium"
                   >
                     Edit
                   </button>
@@ -334,7 +340,7 @@ export default function TeamManagement() {
                   <button
                     type="button"
                     onClick={() => handleDelete(member._id)}
-                    className="px-4 py-2 rounded-lg bg-red-50 text-red-700 text-sm font-medium"
+                    className="jl-btn px-4 py-2 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-sm font-medium"
                   >
                     Delete
                   </button>

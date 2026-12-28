@@ -25,8 +25,6 @@ export async function GET(request, { params }) {
       );
     }
 
-    revalidatePath("/");
-
     return NextResponse.json({
       success: true,
       podcast,
@@ -85,6 +83,7 @@ export async function DELETE(request, { params }) {
     }
 
     revalidatePath("/");
+    revalidatePath("/podcasts");
 
     return NextResponse.json({
       success: true,

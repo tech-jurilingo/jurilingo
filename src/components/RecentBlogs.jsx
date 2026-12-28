@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Calendar, User, Heart, Eye, ChevronRight, BookOpen } from 'lucide-react';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const RecentBlogs = ({ blogs = [] }) => {
   const colors = {
@@ -44,9 +45,9 @@ const RecentBlogs = ({ blogs = [] }) => {
 
           <Link
             href="/blogs"
-            className="hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline shrink-0"
+            className="group hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline shrink-0"
           >
-            View All Blogs <ChevronRight size={17} />
+            View All Blogs <ChevronRight size={17} className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
         </div>
 
@@ -64,10 +65,10 @@ const RecentBlogs = ({ blogs = [] }) => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {blogs.map((blog) => (
+            {blogs.map((blog, index) => (
+              <ScrollReveal key={blog._id} delayMs={index * 60} className="h-full">
               <article
-                key={blog._id}
-                className="bg-[#F5F5F0]/60 rounded-xl shadow-sm hover:shadow-lg transition-all overflow-hidden flex flex-col border border-gray-100"
+                className="jl-card h-full bg-[#F5F5F0]/60 rounded-xl shadow-sm overflow-hidden flex flex-col border border-gray-100"
               >
                 <div className="p-6 grow flex flex-col">
                   <div className="flex items-center text-xs text-[#C59D5F] font-bold uppercase tracking-wider mb-3">
@@ -110,13 +111,14 @@ const RecentBlogs = ({ blogs = [] }) => {
                 <div className="px-6 pb-6 pt-0">
                   <Link
                     href={`/blogs/view/${blog._id}`}
-                    className="w-full py-2.5 rounded-md font-bold text-white text-sm transition-colors hover:brightness-110 flex items-center justify-center"
+                    className="jl-btn w-full py-2.5 rounded-md font-bold text-white text-sm hover:brightness-110 flex items-center justify-center"
                     style={{ backgroundColor: colors.teal }}
                   >
                     Read Article
                   </Link>
                 </div>
               </article>
+              </ScrollReveal>
             ))}
           </div>
         )}

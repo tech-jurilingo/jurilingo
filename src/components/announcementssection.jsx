@@ -131,9 +131,9 @@ const AnnouncementsSection = ({ initialAnnouncements = null }) => {
     const buttonText = item.buttonText || 'Explore Now';
 
     const content = (
-      <span className="inline-flex items-center gap-2 bg-[#E3B65B] text-[#003F42] px-5 py-3 rounded-lg font-bold text-sm hover:bg-white transition-all duration-300">
+      <span className="jl-btn group inline-flex items-center gap-2 bg-[#E3B65B] text-[#003F42] px-5 py-3 rounded-lg font-bold text-sm hover:bg-white shadow-sm hover:shadow-md">
         {buttonText}
-        <ArrowUpRight size={17} />
+        <ArrowUpRight size={17} className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
       </span>
     );
 
@@ -170,15 +170,15 @@ const AnnouncementsSection = ({ initialAnnouncements = null }) => {
 
           <Link
             href="/announcements"
-            className="hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline"
+            className="group hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline"
           >
-            View All <ChevronRight size={17} />
+            View All <ChevronRight size={17} className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
         </div>
 
         {/* Loading state */}
         {loading ? (
-          <div className="w-full h-[390px] md:h-[440px] rounded-2xl bg-gray-200 animate-pulse" />
+          <div className="w-full h-[390px] md:h-[440px] rounded-2xl jl-shimmer" />
         ) : announcements.length === 0 ? (
           <div className="rounded-2xl bg-white border border-gray-200 p-12 text-center">
             <Megaphone size={35} className="mx-auto text-[#005F63] mb-3" />
@@ -208,7 +208,7 @@ const AnnouncementsSection = ({ initialAnnouncements = null }) => {
                   alt={activeAnnouncement.title || 'Announcement banner'}
                   fetchPriority="high"
                   decoding="async"
-                  className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500"
+                  className="jl-img-fade absolute inset-0 w-full h-full object-cover transition-opacity duration-500"
                 />
               )}
 
@@ -218,7 +218,7 @@ const AnnouncementsSection = ({ initialAnnouncements = null }) => {
               {/* Announcement content */}
               <div
                 key={`content-${activeAnnouncement?._id}`}
-                className="relative z-10 flex flex-col justify-end min-h-[390px] md:min-h-[440px] p-7 md:p-12 max-w-3xl"
+                className="jl-tab-panel relative z-10 flex flex-col justify-end min-h-[390px] md:min-h-[440px] p-7 md:p-12 max-w-3xl"
               >
                 <div className="flex flex-wrap items-center gap-3 mb-5">
                   <span className="inline-flex items-center gap-2 bg-[#E3B65B] text-[#003F42] rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide">
@@ -266,7 +266,7 @@ const AnnouncementsSection = ({ initialAnnouncements = null }) => {
                     type="button"
                     onClick={goToPrevious}
                     aria-label="Previous announcement"
-                    className="absolute z-20 left-3 md:left-5 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/70 text-white p-2 md:p-3 rounded-full transition-all"
+                    className="absolute z-20 left-3 md:left-5 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/70 hover:scale-105 active:scale-95 text-white p-2 md:p-3 rounded-full transition-all duration-200"
                   >
                     <ChevronLeft size={24} />
                   </button>
@@ -275,7 +275,7 @@ const AnnouncementsSection = ({ initialAnnouncements = null }) => {
                     type="button"
                     onClick={goToNext}
                     aria-label="Next announcement"
-                    className="absolute z-20 right-3 md:right-5 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/70 text-white p-2 md:p-3 rounded-full transition-all"
+                    className="absolute z-20 right-3 md:right-5 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/70 hover:scale-105 active:scale-95 text-white p-2 md:p-3 rounded-full transition-all duration-200"
                   >
                     <ChevronRight size={24} />
                   </button>
@@ -320,7 +320,7 @@ const AnnouncementsSection = ({ initialAnnouncements = null }) => {
                       type="button"
                       key={item._id}
                       onClick={() => setCurrentIndex(index)}
-                      className={`relative shrink-0 w-52 md:w-64 text-left rounded-xl overflow-hidden border-2 transition-all ${
+                      className={`group relative shrink-0 w-52 md:w-64 text-left rounded-xl overflow-hidden border-2 transition-all duration-200 hover:-translate-y-0.5 ${
                         index === currentIndex
                           ? 'border-[#005F63] shadow-md'
                           : 'border-transparent hover:border-gray-300'
@@ -334,7 +334,7 @@ const AnnouncementsSection = ({ initialAnnouncements = null }) => {
                             alt={item.title || 'Announcement thumbnail'}
                             loading="lazy"
                             decoding="async"
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                           />
                         ) : (
                           <div className="h-full flex items-center justify-center text-white/80">

@@ -24,10 +24,13 @@ export async function GET(request) {
       );
     }
 
-    return NextResponse.json({
-      userId: user._id,
-      role: user.role,
-    });
+    return NextResponse.json(
+      {
+        userId: user._id,
+        role: user.role,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (error) {
     console.log(error);
     return NextResponse.json(

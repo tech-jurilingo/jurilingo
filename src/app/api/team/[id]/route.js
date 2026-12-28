@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import dbConnect from "@/lib/db";
 import TeamMember from "@/models/TeamMember";
@@ -112,6 +113,8 @@ export async function PUT(request, { params }) {
       await deleteTeamImage(oldImagePath);
     }
 
+    revalidatePath("/about/team");
+
     return NextResponse.json({
       success: true,
       message: "Team member updated successfully.",
@@ -162,6 +165,7 @@ export async function DELETE(request, { params }) {
 
     // Remove associated GridFS photograph, if applicable.
     await deleteTeamImage(member.imagePath);
+    revalidatePath("/about/team");
 
     return NextResponse.json({
       success: true,

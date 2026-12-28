@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
@@ -54,6 +55,8 @@ export async function POST(request, { params }) {
     }
 
     const updatedBlog = await Blog.findById(id).select("likes");
+    revalidatePath("/");
+    revalidatePath("/blogs");
 
     return NextResponse.json({
       success: true,

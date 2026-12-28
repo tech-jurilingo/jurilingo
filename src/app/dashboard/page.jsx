@@ -1,25 +1,63 @@
-
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { User, RefreshCw, Users, UserCheck, Phone, Mail } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
+import {
+  User,
+  RefreshCw,
+  Users,
+  UserCheck,
+  Phone,
+  Mail,
+  IndianRupee,
+  Megaphone,
+  UsersRound,
+} from 'lucide-react';
 import Link from 'next/link';
-import TeamManagement from '@/components/TeamManagement';
-import AnnouncementManagement from '@/components/AnnouncementManagement';
-import PaymentVerification from '@/components/PaymentVerification';
 import {
   PENDING_VERIFICATION_NOTICE,
   resolveEventIsPaid,
 } from '@/lib/paymentUtils';
 
+const AdminPanelSkeleton = () => (
+  <div className="bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-100 space-y-4">
+    <div className="h-6 jl-shimmer rounded w-1/3" />
+    <div className="h-4 jl-shimmer rounded w-2/3" />
+    <div className="space-y-3 pt-2">
+      <div className="h-16 jl-shimmer rounded-lg" />
+      <div className="h-16 jl-shimmer rounded-lg" />
+    </div>
+  </div>
+);
+
+// Code-split admin-only modules so competitors download 0 KB of admin management JS
+const PaymentVerification = dynamic(
+  () => import('@/components/PaymentVerification'),
+  { ssr: false, loading: AdminPanelSkeleton }
+);
+const TeamManagement = dynamic(() => import('@/components/TeamManagement'), {
+  ssr: false,
+  loading: AdminPanelSkeleton,
+});
+const AnnouncementManagement = dynamic(
+  () => import('@/components/AnnouncementManagement'),
+  { ssr: false, loading: AdminPanelSkeleton }
+);
+
+const ADMIN_TABS = [
+  { id: 'payments', label: 'Payment Verification', icon: IndianRupee },
+  { id: 'registrations', label: 'Website Registrations', icon: UserCheck },
+  { id: 'team', label: 'Team Management', icon: UsersRound },
+  { id: 'announcements', label: 'Announcements', icon: Megaphone },
+];
+
 /**
  * UserDashboard
  * - Uses GET /api/auth/me to get user
- * - Uses GET /api/competition/user/:userId to get competitions
- * - Admins also see total registrations
- * - Admins can manage website team members
+ * - Uses GET /api/competition/user/:userId to get user's events & payment statuses
+ * - Admins get tabbed, lazily loaded admin panels (Payment Verification,
+ *   Website Registrations, Team Management, Announcements)
  */
-
 const UserDashboard = () => {
   const [user, setUser] = useState(null);
   const [comps, setComps] = useState([]);
@@ -28,7 +66,9 @@ const UserDashboard = () => {
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Admin-only state
+  // Admin-only state (loaded lazily only when the Registrations tab is active)
+  const [activeAdminTab, setActiveAdminTab] = useState('payments');
+  const [adminRefreshTick, setAdminRefreshTick] = useState(0);
   const [registrations, setRegistrations] = useState(null);
   const [loadingRegs, setLoadingRegs] = useState(false);
 
@@ -38,18 +78,36 @@ const UserDashboard = () => {
     bg: '#F8FAF8',
   };
 
-  useEffect(() => {
-    loadAll();
+  const loadRegistrations = useCallback(async () => {
+    setLoadingRegs(true);
+    try {
+      const res = await fetch('/api/auth/registrations', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setRegistrations(data);
+      }
+    } catch (err) {
+      console.error('Failed to load registrations:', err);
+    } finally {
+      setLoadingRegs(false);
+    }
   }, []);
 
-  async function loadAll() {
+  const loadAll = useCallback(async () => {
     setError(null);
     setLoadingUser(true);
     setLoadingComps(false);
 
     try {
-      // 1) Fetch user
-      const uRes = await fetch('/api/auth/me', { credentials: 'include' });
+      // 1) Fetch authenticated user
+      const uRes = await fetch('/api/auth/me', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
 
       if (!uRes.ok) {
         setUser(null);
@@ -66,68 +124,59 @@ const UserDashboard = () => {
       setLoadingComps(true);
 
       const url = `/api/competition/user/${uData._id}`;
-      const cRes = await fetch(url, { credentials: 'include' });
+      const cRes = await fetch(url, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
 
       if (!cRes.ok) {
         const errBody = await cRes.json().catch(() => null);
-
         throw new Error(
-          errBody?.message ||
-          `Failed to fetch events (${cRes.status})`
+          errBody?.message || `Failed to fetch events (${cRes.status})`
         );
       }
 
       const cData = await cRes.json();
 
-      setComps(
-        Array.isArray(cData.competitions)
-          ? cData.competitions
-          : []
-      );
-
+      setComps(Array.isArray(cData.competitions) ? cData.competitions : []);
       setLoadingComps(false);
-
-      // 3) If admin, load registrations
-      if (uData.role === 'admin') {
-        loadRegistrations();
-      }
-
     } catch (err) {
       console.error('Dashboard load error', err);
       setError(err.message || 'Failed to load dashboard');
       setLoadingUser(false);
       setLoadingComps(false);
     }
-  }
+  }, []);
 
-  async function loadRegistrations() {
-    setLoadingRegs(true);
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
 
-    try {
-      const res = await fetch('/api/auth/registrations');
+  const isAdmin = user?.role === 'admin';
 
-      if (res.ok) {
-        const data = await res.json();
-        setRegistrations(data);
-      }
-    } catch (err) {
-      console.error('Failed to load registrations:', err);
-    } finally {
-      setLoadingRegs(false);
+  // Fetch Website Registrations lazily only when an admin opens that tab
+  useEffect(() => {
+    if (isAdmin && activeAdminTab === 'registrations' && registrations === null && !loadingRegs) {
+      loadRegistrations();
     }
-  }
+  }, [isAdmin, activeAdminTab, registrations, loadingRegs, loadRegistrations]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
     await loadAll();
+    if (isAdmin) {
+      if (activeAdminTab === 'registrations') {
+        await loadRegistrations();
+      } else {
+        setAdminRefreshTick((prev) => prev + 1);
+      }
+    }
     setRefreshing(false);
   };
 
   const formatDateShort = (iso) => {
     if (!iso) return '-';
-
     const d = new Date(iso);
-
     return d.toLocaleDateString('en-IN', {
       year: 'numeric',
       month: 'short',
@@ -137,16 +186,11 @@ const UserDashboard = () => {
 
   const formatDateTime = (iso) => {
     if (!iso) return '-';
-
     const d = new Date(iso);
-
-    return `${d.toLocaleDateString('en-IN')} ${d.toLocaleTimeString(
-      'en-IN',
-      {
-        hour: '2-digit',
-        minute: '2-digit',
-      }
-    )}`;
+    return `${d.toLocaleDateString('en-IN')} ${d.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
   };
 
   const renderStatusBadge = (status) => {
@@ -187,15 +231,12 @@ const UserDashboard = () => {
     );
   };
 
-  const isAdmin = user?.role === 'admin';
-
   return (
     <div
       style={{ backgroundColor: colors.bg }}
       className="grow w-full py-12 px-4 md:px-8"
     >
       <div className="max-w-4xl mx-auto">
-
         {/* Dashboard Header */}
         <div className="flex items-start justify-between gap-4 mb-6">
           <div>
@@ -212,10 +253,10 @@ const UserDashboard = () => {
             <button
               onClick={handleRefresh}
               disabled={refreshing}
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-md bg-white shadow-sm hover:shadow-md"
+              className="jl-btn inline-flex items-center gap-2 px-3 py-2 rounded-md bg-white shadow-sm hover:shadow-md border border-gray-100"
               title="Refresh"
             >
-              <RefreshCw size={16} />
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </button>
           </div>
@@ -230,18 +271,19 @@ const UserDashboard = () => {
 
         {/* User Card */}
         <div className="bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-100 flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-[#005F63] flex items-center justify-center text-white text-2xl font-bold">
+          <div className="w-16 h-16 rounded-full bg-[#005F63] flex items-center justify-center text-white text-2xl font-bold shrink-0">
             <User size={28} />
           </div>
 
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             {loadingUser ? (
-              <div className="text-gray-500">
-                Loading user info...
+              <div className="space-y-2">
+                <div className="h-5 jl-shimmer rounded w-44" />
+                <div className="h-4 jl-shimmer rounded w-56" />
               </div>
             ) : user ? (
               <>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-lg font-semibold text-[#002B36]">
                     {user.name || user.email}
                   </h3>
@@ -251,7 +293,7 @@ const UserDashboard = () => {
                   </span>
                 </div>
 
-                <div className="text-sm text-gray-600 mt-1">
+                <div className="text-sm text-gray-600 mt-1 break-all">
                   {user.email}
                 </div>
 
@@ -265,10 +307,7 @@ const UserDashboard = () => {
             ) : (
               <div className="text-gray-600">
                 Not logged in.{' '}
-                <Link
-                  href="/auth/login"
-                  className="text-[#005F63] underline"
-                >
+                <Link href="/auth/login" className="text-[#005F63] underline">
                   Sign in
                 </Link>{' '}
                 to see your events.
@@ -277,133 +316,165 @@ const UserDashboard = () => {
           </div>
         </div>
 
-        {/* ADMIN ONLY: Website Registrations */}
+        {/* ADMIN ONLY: Tabbed Admin Management Workspace (lazily loaded per tab) */}
         {isAdmin && (
-          <div className="bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-100">
-
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <UserCheck
-                  size={20}
-                  className="text-[#E3B65B]"
-                />
-
-                <h4 className="text-lg font-semibold text-[#002B36]">
-                  Website Registrations
-                </h4>
-              </div>
-
-              {registrations && (
-                <span
-                  className="px-3 py-1 rounded-full text-sm font-bold text-white"
-                  style={{ backgroundColor: colors.teal }}
-                >
-                  {registrations.totalRegistrations} Total
-                </span>
-              )}
+          <div className="mb-6">
+            <div
+              role="tablist"
+              aria-label="Admin management sections"
+              className="bg-white rounded-xl shadow-sm p-2 mb-4 border border-gray-100 flex flex-wrap gap-2"
+            >
+              {ADMIN_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeAdminTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveAdminTab(tab.id)}
+                    className={`jl-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer ${
+                      isActive
+                        ? 'bg-[#005F63] text-white shadow-sm'
+                        : 'text-gray-600 hover:bg-gray-100 hover:text-[#002B36]'
+                    }`}
+                  >
+                    <Icon
+                      size={16}
+                      className={isActive ? 'text-[#E3B65B]' : 'text-gray-500'}
+                    />
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
-            {loadingRegs ? (
-              <div className="py-8 text-center text-gray-500 animate-pulse">
-                Loading registrations...
+            {activeAdminTab === 'payments' && (
+              <PaymentVerification key={`payments-${adminRefreshTick}`} />
+            )}
+
+            {activeAdminTab === 'registrations' && (
+              <div className="jl-tab-panel bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-100">
+                <div className="flex items-center justify-between mb-5">
+                  <div className="flex items-center gap-3">
+                    <UserCheck size={20} className="text-[#E3B65B]" />
+
+                    <h4 className="text-lg font-semibold text-[#002B36]">
+                      Website Registrations
+                    </h4>
+                  </div>
+
+                  {registrations && (
+                    <span
+                      className="px-3 py-1 rounded-full text-sm font-bold text-white"
+                      style={{ backgroundColor: colors.teal }}
+                    >
+                      {registrations.totalRegistrations} Total
+                    </span>
+                  )}
+                </div>
+
+                {loadingRegs ? (
+                  <div className="space-y-3 py-4">
+                    <div className="h-10 jl-shimmer rounded-lg" />
+                    <div className="h-10 jl-shimmer rounded-lg" />
+                    <div className="h-10 jl-shimmer rounded-lg" />
+                  </div>
+                ) : !registrations ? (
+                  <div className="py-8 text-center text-gray-500">
+                    No registration data available.
+                  </div>
+                ) : registrations.users.length === 0 ? (
+                  <div className="py-8 text-center text-gray-500">
+                    No users have registered yet.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-gray-100">
+                          <th className="text-left pb-3 font-semibold text-gray-500 pr-4">
+                            #
+                          </th>
+
+                          <th className="text-left pb-3 font-semibold text-gray-500 pr-4">
+                            Name
+                          </th>
+
+                          <th className="text-left pb-3 font-semibold text-gray-500 pr-4">
+                            Email
+                          </th>
+
+                          <th className="text-left pb-3 font-semibold text-gray-500">
+                            Phone
+                          </th>
+                        </tr>
+                      </thead>
+
+                      <tbody className="divide-y divide-gray-50">
+                        {registrations.users.map((u, idx) => (
+                          <tr
+                            key={u._id}
+                            className="hover:bg-gray-50 transition-colors"
+                          >
+                            <td className="py-3 pr-4 text-gray-400 font-mono text-xs">
+                              {registrations.users.length - idx}
+                            </td>
+
+                            <td className="py-3 pr-4 font-medium text-[#002B36]">
+                              <div className="flex items-center gap-2">
+                                <div className="w-7 h-7 rounded-full bg-[#005F63]/10 flex items-center justify-center text-[#005F63] text-xs font-bold shrink-0">
+                                  {(u.name || u.email || '?')[0].toUpperCase()}
+                                </div>
+
+                                {u.name || '—'}
+                              </div>
+                            </td>
+
+                            <td className="py-3 pr-4 text-gray-600">
+                              <div className="flex items-center gap-1.5">
+                                <Mail
+                                  size={13}
+                                  className="text-gray-400 shrink-0"
+                                />
+                                {u.email}
+                              </div>
+                            </td>
+
+                            <td className="py-3 text-gray-600">
+                              <div className="flex items-center gap-1.5">
+                                <Phone
+                                  size={13}
+                                  className="text-gray-400 shrink-0"
+                                />
+                                {u.phonenumber || '—'}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-            ) : !registrations ? (
-              <div className="py-8 text-center text-gray-500">
-                No registration data available.
-              </div>
-            ) : registrations.users.length === 0 ? (
-              <div className="py-8 text-center text-gray-500">
-                No users have registered yet.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-100">
-                      <th className="text-left pb-3 font-semibold text-gray-500 pr-4">
-                        #
-                      </th>
+            )}
 
-                      <th className="text-left pb-3 font-semibold text-gray-500 pr-4">
-                        Name
-                      </th>
+            {activeAdminTab === 'team' && (
+              <TeamManagement key={`team-${adminRefreshTick}`} />
+            )}
 
-                      <th className="text-left pb-3 font-semibold text-gray-500 pr-4">
-                        Email
-                      </th>
-
-                      <th className="text-left pb-3 font-semibold text-gray-500">
-                        Phone
-                      </th>
-                    </tr>
-                  </thead>
-
-                  <tbody className="divide-y divide-gray-50">
-                    {registrations.users.map((u, idx) => (
-                      <tr
-                        key={u._id}
-                        className="hover:bg-gray-50 transition-colors"
-                      >
-                        <td className="py-3 pr-4 text-gray-400 font-mono text-xs">
-                          {registrations.users.length - idx}
-                        </td>
-
-                        <td className="py-3 pr-4 font-medium text-[#002B36]">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-[#005F63]/10 flex items-center justify-center text-[#005F63] text-xs font-bold shrink-0">
-                              {(u.name || u.email || '?')[0].toUpperCase()}
-                            </div>
-
-                            {u.name || '—'}
-                          </div>
-                        </td>
-
-                        <td className="py-3 pr-4 text-gray-600">
-                          <div className="flex items-center gap-1.5">
-                            <Mail
-                              size={13}
-                              className="text-gray-400 shrink-0"
-                            />
-                            {u.email}
-                          </div>
-                        </td>
-
-                        <td className="py-3 text-gray-600">
-                          <div className="flex items-center gap-1.5">
-                            <Phone
-                              size={13}
-                              className="text-gray-400 shrink-0"
-                            />
-                            {u.phonenumber || '—'}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {activeAdminTab === 'announcements' && (
+              <AnnouncementManagement key={`announcements-${adminRefreshTick}`} />
             )}
           </div>
         )}
 
-        {/* ADMIN ONLY: Manual UPI Payment Verification */}
-        {isAdmin && <PaymentVerification />}
-
-        {/* ADMIN ONLY: Team Management */}
-        {isAdmin && <TeamManagement />}
-
-        {/* ADMIN ONLY: Announcement Management */}
-        {isAdmin && <AnnouncementManagement />}
-
-        {/* Competitions Taken Part In */}
+        {/* Events Taken Part In */}
         <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-              <Users
-                size={20}
-                className="text-[#E3B65B]"
-              />
+              <Users size={20} className="text-[#E3B65B]" />
 
               <h4 className="text-lg font-semibold text-[#002B36]">
                 Your Events
@@ -418,8 +489,9 @@ const UserDashboard = () => {
           </div>
 
           {loadingComps ? (
-            <div className="py-8 text-center text-gray-500">
-              Loading events...
+            <div className="space-y-3 py-4">
+              <div className="h-14 jl-shimmer rounded-lg" />
+              <div className="h-14 jl-shimmer rounded-lg" />
             </div>
           ) : comps.length === 0 ? (
             <div className="py-8 text-center text-gray-500">
@@ -449,10 +521,7 @@ const UserDashboard = () => {
                   : null;
 
                 return (
-                  <div
-                    key={c._id}
-                    className="py-4 flex flex-col gap-3"
-                  >
+                  <div key={c._id} className="py-4 flex flex-col gap-3">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                       <div className="flex-1">
                         <Link
@@ -472,8 +541,8 @@ const UserDashboard = () => {
 
                         {c.waitlistEntry?.appliedAt && (
                           <div className="text-xs text-gray-500 mt-1">
-                            Applied: {formatDateTime(c.waitlistEntry.appliedAt)} •
-                            Status: {c.waitlistEntry.status}
+                            Applied: {formatDateTime(c.waitlistEntry.appliedAt)}{' '}
+                            • Status: {c.waitlistEntry.status}
                           </div>
                         )}
 
@@ -484,7 +553,9 @@ const UserDashboard = () => {
                               {payment.utrNumber}
                             </span>
                             {payment.submittedAt &&
-                              ` • Submitted ${formatDateTime(payment.submittedAt)}`}
+                              ` • Submitted ${formatDateTime(
+                                payment.submittedAt
+                              )}`}
                           </div>
                         )}
                       </div>
@@ -510,7 +581,7 @@ const UserDashboard = () => {
 
                         <Link
                           href={`/events/by-id/${c._id}`}
-                          className="px-3 py-1 text-sm bg-gray-100 rounded-md hover:bg-gray-200 font-medium text-[#005F63]"
+                          className="jl-btn px-3 py-1 text-sm bg-gray-100 rounded-md hover:bg-gray-200 font-medium text-[#005F63]"
                         >
                           {isPaidEvent && payment?.status === 'Rejected'
                             ? 'Resubmit Payment'
@@ -547,7 +618,6 @@ const UserDashboard = () => {
             </div>
           )}
         </div>
-
       </div>
     </div>
   );

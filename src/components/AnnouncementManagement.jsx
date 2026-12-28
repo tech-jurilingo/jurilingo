@@ -164,7 +164,7 @@ export default function AnnouncementManagement() {
       : announcements.filter((item) => getStatus(item) === key).length;
 
   return (
-    <section className="bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-100">
+    <section className="jl-tab-panel bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-100">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-3">
@@ -181,7 +181,7 @@ export default function AnnouncementManagement() {
 
         <Link
           href="/announcements/new"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#005F63] text-white font-semibold hover:bg-[#00494c] shrink-0"
+          className="jl-btn inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#005F63] text-white font-semibold hover:bg-[#00494c] shrink-0"
         >
           <Plus size={16} />
           New Announcement
@@ -200,7 +200,7 @@ export default function AnnouncementManagement() {
             key={key}
             type="button"
             onClick={() => setFilter(key)}
-            className={`px-3 py-1 rounded-full text-sm font-semibold capitalize ${
+            className={`jl-btn px-3 py-1 rounded-full text-sm font-semibold capitalize ${
               filter === key
                 ? 'bg-[#005F63] text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -212,9 +212,10 @@ export default function AnnouncementManagement() {
       </div>
 
       {loading ? (
-        <p className="py-8 text-center text-gray-500 animate-pulse">
-          Loading announcements...
-        </p>
+        <div className="space-y-3 py-2">
+          <div className="h-20 jl-shimmer rounded-lg" />
+          <div className="h-20 jl-shimmer rounded-lg" />
+        </div>
       ) : visible.length === 0 ? (
         <p className="py-8 text-center text-gray-500">
           No announcements found.
@@ -276,7 +277,7 @@ export default function AnnouncementManagement() {
                 <div className="flex flex-wrap gap-2">
                   <Link
                     href={`/announcements/edit/${item._id}`}
-                    className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-blue-50 text-blue-800 text-sm font-medium"
+                    className="jl-btn inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-blue-50 text-blue-800 hover:bg-blue-100 text-sm font-medium"
                   >
                     <Pencil size={14} />
                     Edit
@@ -287,7 +288,7 @@ export default function AnnouncementManagement() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => changeStatus(item, 'unpublished')}
-                      className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm font-medium disabled:opacity-50"
+                      className="jl-btn inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium disabled:opacity-50"
                     >
                       <EyeOff size={14} />
                       Unpublish
@@ -297,7 +298,7 @@ export default function AnnouncementManagement() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => changeStatus(item, 'published')}
-                      className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-emerald-50 text-emerald-800 text-sm font-medium disabled:opacity-50"
+                      className="jl-btn inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-sm font-medium disabled:opacity-50"
                     >
                       <Eye size={14} />
                       Publish
@@ -308,7 +309,7 @@ export default function AnnouncementManagement() {
                     type="button"
                     disabled={isBusy}
                     onClick={() => handleDelete(item)}
-                    className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-red-50 text-red-700 text-sm font-medium disabled:opacity-50"
+                    className="jl-btn inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-sm font-medium disabled:opacity-50"
                   >
                     <Trash2 size={14} />
                     Delete

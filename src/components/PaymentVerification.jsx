@@ -211,9 +211,9 @@ export default function PaymentVerification() {
           type="button"
           onClick={loadPayments}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-100 text-[#005F63] text-sm font-semibold hover:bg-gray-200 disabled:opacity-50 shrink-0"
+          className="jl-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-100 text-[#005F63] text-sm font-semibold hover:bg-gray-200 disabled:opacity-50 shrink-0"
         >
-          <RefreshCw size={15} />
+          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           {loading ? 'Refreshing...' : 'Refresh'}
         </button>
       </div>
@@ -248,7 +248,7 @@ export default function PaymentVerification() {
             key={key}
             type="button"
             onClick={() => setFilter(key)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+            className={`jl-btn px-3 py-1.5 rounded-full text-xs font-semibold ${
               filter === key
                 ? 'bg-[#005F63] text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -261,15 +261,16 @@ export default function PaymentVerification() {
       </div>
 
       {loading ? (
-        <p className="py-8 text-center text-gray-500 animate-pulse">
-          Loading payment submissions...
-        </p>
+        <div className="space-y-3 py-2">
+          <div className="h-28 jl-shimmer rounded-xl" />
+          <div className="h-28 jl-shimmer rounded-xl" />
+        </div>
       ) : visible.length === 0 ? (
         <p className="py-8 text-center text-gray-500 text-sm">
           No payment submissions found in this category.
         </p>
       ) : (
-        <div className="space-y-4">
+        <div className="jl-tab-panel space-y-4">
           {visible.map((item) => {
             const badge =
               STATUS_BADGES[item.status] || STATUS_BADGES['Pending Verification'];
@@ -377,7 +378,7 @@ export default function PaymentVerification() {
                   <button
                     type="button"
                     onClick={() => setPreviewItem(item)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-100"
+                    className="jl-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-100"
                   >
                     <Eye size={14} />
                     View Screenshot
@@ -392,7 +393,7 @@ export default function PaymentVerification() {
                           setVerifiedInPhonePe(false);
                           setApproveTarget(item);
                         }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
+                        className="jl-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
                       >
                         <CheckCircle size={14} />
                         Approve Payment
@@ -405,7 +406,7 @@ export default function PaymentVerification() {
                           setRejectionReason('');
                           setRejectTarget(item);
                         }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-50"
+                        className="jl-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-50"
                       >
                         <XCircle size={14} />
                         Reject Payment
@@ -422,11 +423,11 @@ export default function PaymentVerification() {
       {/* SCREENSHOT VIEW MODAL */}
       {previewItem && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          className="jl-backdrop-enter fixed inset-0 z-50 bg-black/70 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setPreviewItem(null)}
         >
           <div
-            className="bg-white rounded-xl max-w-2xl w-full p-6 space-y-4"
+            className="jl-modal-enter bg-white rounded-xl max-w-2xl w-full p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -467,11 +468,11 @@ export default function PaymentVerification() {
       {/* APPROVAL CONFIRMATION MODAL */}
       {approveTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          className="jl-backdrop-enter fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setApproveTarget(null)}
         >
           <div
-            className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl"
+            className="jl-modal-enter bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h4 className="text-lg font-bold font-serif text-[#002B36]">
@@ -516,7 +517,7 @@ export default function PaymentVerification() {
               <button
                 type="button"
                 onClick={() => setApproveTarget(null)}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200"
+                className="jl-btn px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200"
               >
                 Cancel
               </button>
@@ -524,7 +525,7 @@ export default function PaymentVerification() {
                 type="button"
                 disabled={!verifiedInPhonePe || busyId === approveTarget._id}
                 onClick={handleConfirmApprove}
-                className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
+                className="jl-btn px-5 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
               >
                 {busyId === approveTarget._id
                   ? 'Approving...'
@@ -538,11 +539,11 @@ export default function PaymentVerification() {
       {/* REJECTION MODAL */}
       {rejectTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          className="jl-backdrop-enter fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setRejectTarget(null)}
         >
           <div
-            className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl"
+            className="jl-modal-enter bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h4 className="text-lg font-bold font-serif text-[#002B36]">
@@ -573,7 +574,7 @@ export default function PaymentVerification() {
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="E.g., UTR not found in PhonePe history / Incorrect amount / Screenshot unclear"
-                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:border-[#005F63] focus:outline-none"
+                className="jl-input w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:border-[#005F63] focus:ring-2 focus:ring-[#005F63]/15 focus:outline-none"
               />
             </div>
 
@@ -581,7 +582,7 @@ export default function PaymentVerification() {
               <button
                 type="button"
                 onClick={() => setRejectTarget(null)}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200"
+                className="jl-btn px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200"
               >
                 Cancel
               </button>
@@ -589,7 +590,7 @@ export default function PaymentVerification() {
                 type="button"
                 disabled={busyId === rejectTarget._id}
                 onClick={handleConfirmReject}
-                className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                className="jl-btn px-5 py-2 rounded-lg text-sm font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
               >
                 {busyId === rejectTarget._id
                   ? 'Rejecting...'

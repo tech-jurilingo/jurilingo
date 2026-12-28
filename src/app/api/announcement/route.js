@@ -48,6 +48,7 @@ export async function POST(request) {
       updatedAt: new Date(),
     });
     revalidatePath("/");
+    revalidatePath("/announcements");
 
     return NextResponse.json(
       {

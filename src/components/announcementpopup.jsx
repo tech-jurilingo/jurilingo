@@ -99,14 +99,14 @@ const AnnouncementPopup = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-6"
+      className="jl-backdrop-enter fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) setIsOpen(false);
       }}
       role="presentation"
     >
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#141414] shadow-2xl border border-white/10 animate-[fadeIn_0.3s_ease-out]"
+        className="jl-modal-enter relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#141414] shadow-2xl border border-white/10"
         role="dialog"
         aria-modal="true"
         aria-labelledby="announcement-popup-title"
@@ -184,7 +184,7 @@ const AnnouncementPopup = () => {
                     ? "noopener noreferrer"
                     : undefined
                 }
-                className="inline-flex items-center gap-2 bg-[#E3B65B] hover:bg-[#f0c873] text-[#002B36] font-bold px-6 py-3 rounded-lg transition"
+                className="jl-btn inline-flex items-center gap-2 bg-[#E3B65B] hover:bg-[#f0c873] text-[#002B36] font-bold px-6 py-3 rounded-lg"
               >
                 {current.buttonText || "Read More"}
                 <ExternalLink size={17} />
@@ -193,7 +193,7 @@ const AnnouncementPopup = () => {
 
             <button
               onClick={() => setIsOpen(false)}
-              className="px-6 py-3 rounded-lg border border-white/30 text-white hover:bg-white/10 font-semibold transition"
+              className="jl-btn px-6 py-3 rounded-lg border border-white/30 text-white hover:bg-white/10 font-semibold"
             >
               Close
             </button>
@@ -263,19 +263,6 @@ const AnnouncementPopup = () => {
           )}
         </div>
       </div>
-
-      <style jsx>{`
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: scale(0.97);
-          }
-          to {
-            opacity: 1;
-            transform: scale(1);
-          }
-        }
-      `}</style>
     </div>
   );
 };

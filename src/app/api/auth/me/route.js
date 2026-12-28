@@ -23,8 +23,9 @@ export async function GET(request) {
         { status: 400 }
       );
     }
-    console.log("Fetched user data:", user);
-    return NextResponse.json(user);
+    return NextResponse.json(user, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
   } catch (error) {
     console.log(error);
     return NextResponse.json(

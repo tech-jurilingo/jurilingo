@@ -1,6 +1,7 @@
 import React from "react";
 import { Scale, Award, Users } from "lucide-react";
 import Link from "next/link";
+import ScrollReveal from "@/components/ScrollReveal";
 
 const Features = () => {
   const colors = {
@@ -76,9 +77,9 @@ const Features = () => {
         {/* Features Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
           {featuresList.map((feature, index) => (
+            <ScrollReveal key={index} delayMs={index * 60} className="h-full">
             <div
-              key={index}
-              className="bg-white rounded-lg p-6 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col items-center text-center"
+              className="group jl-card h-full bg-white rounded-lg p-6 shadow-sm border border-transparent flex flex-col items-center text-center"
             >
               {/* Icon */}
               <div
@@ -115,7 +116,7 @@ const Features = () => {
               {/* CTA Button */}
               <Link
                 href={feature.href}
-                className="mt-auto inline-flex justify-center px-3 py-2 rounded-md border text-xs font-semibold shadow-sm hover:shadow-md transition-colors"
+                className="jl-btn mt-auto inline-flex justify-center px-3 py-2 rounded-md border text-xs font-semibold shadow-sm hover:shadow-md"
                 style={{
                   borderColor: colors.teal,
                   color: colors.teal,
@@ -125,6 +126,7 @@ const Features = () => {
                 {feature.cta}
               </Link>
             </div>
+            </ScrollReveal>
           ))}
         </div>
       </div>

@@ -51,10 +51,10 @@ const LiteYouTubeEmbed = ({ videoId, title }) => {
         fill
         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
         loading="lazy"
-        className="object-cover transition-transform duration-300 group-hover:scale-105"
+        className="jl-img-fade object-cover transition-transform duration-300 group-hover:scale-105"
       />
       <div className="absolute inset-0 bg-black/30 group-hover:bg-black/40 transition-colors flex items-center justify-center">
-        <span className="w-16 h-16 rounded-full bg-[#005F63]/95 group-hover:bg-[#E3B65B] text-white group-hover:text-[#002B36] flex items-center justify-center shadow-lg transition-all duration-200 transform group-hover:scale-105">
+        <span className="w-16 h-16 rounded-full bg-[#005F63]/95 group-hover:bg-[#E3B65B] text-white group-hover:text-[#002B36] flex items-center justify-center shadow-lg transition-all duration-200 transform group-hover:scale-105 group-active:scale-95">
           <Play size={28} className="ml-1 fill-current" />
         </span>
       </div>

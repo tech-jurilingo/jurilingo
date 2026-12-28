@@ -1,24 +1,53 @@
 
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import TeamMember from "@/models/TeamMember";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
 
-// GET /api/team - Public
-export async function GET() {
+// GET /api/team - Public (cached)
+// GET /api/team?scope=admin - Admin only (uncached, fresh after mutations)
+export async function GET(request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const scope = searchParams.get("scope");
+
+    if (scope === "admin") {
+      const authResult = await verifyToken(request);
+      if (authResult instanceof NextResponse) {
+        return authResult;
+      }
+
+      const adminCheck = verifyAdmin(authResult);
+      if (adminCheck) {
+        return adminCheck;
+      }
+    }
+
     await dbConnect();
 
-    const members = await TeamMember.find().sort({
-      displayOrder: 1,
-      createdAt: 1,
-    });
+    const members = await TeamMember.find()
+      .sort({
+        displayOrder: 1,
+        createdAt: 1,
+      })
+      .lean();
 
-    return NextResponse.json({
-      success: true,
-      members,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        members,
+      },
+      {
+        headers: {
+          "Cache-Control":
+            scope === "admin"
+              ? "private, no-store"
+              : "public, s-maxage=300, stale-while-revalidate=600",
+        },
+      }
+    );
   } catch (error) {
     console.error("Error fetching team members:", error);
 
@@ -71,6 +100,7 @@ export async function POST(request) {
         ? Number(displayOrder)
         : 0,
     });
+    revalidatePath("/about/team");
 
     return NextResponse.json(
       {

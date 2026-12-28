@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "./contexts/AuthContext";
+import RouteProgressBar from "@/components/RouteProgressBar";
 
 export function AppProviders({ children }) {
   const [queryClient] = useState(
@@ -20,7 +21,10 @@ export function AppProviders({ children }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        <RouteProgressBar />
+        {children}
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

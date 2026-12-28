@@ -115,3 +115,251 @@
   border-top: 1px solid #E5E7EB;
   margin: 1.25rem 0;
 }
+
+/* ==========================================================================
+   JuriLingo Premium Motion & Interaction System (GPU-composited, zero deps)
+   ========================================================================== */
+
+:root {
+  --jl-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth anchor scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* 1. Subtle page entrance transition (never hides content or traps fixed modals) */
+@keyframes jlPageEnter {
+  from {
+    opacity: 0.92;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.jl-page-enter {
+  animation: jlPageEnter 220ms var(--jl-ease-out);
+}
+
+/* 2. Modern warm-parchment shimmer skeleton */
+@keyframes jlShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.jl-shimmer {
+  background: linear-gradient(
+    90deg,
+    #e7e7e2 25%,
+    #f5f5f0 50%,
+    #e7e7e2 75%
+  );
+  background-size: 200% 100%;
+  animation: jlShimmer 1.5s ease-in-out infinite;
+}
+
+/* 3. Interactive button tactile feedback */
+.jl-btn {
+  transition:
+    transform 160ms var(--jl-ease-out),
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    filter 180ms ease;
+}
+
+.jl-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.jl-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* 4. Restrained card elevation & hover feedback */
+.jl-card {
+  transition:
+    transform 220ms var(--jl-ease-out),
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+.jl-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px -8px rgba(0, 43, 54, 0.12),
+    0 4px 10px -4px rgba(0, 95, 99, 0.08);
+  border-color: rgba(0, 95, 99, 0.2);
+}
+
+/* 5. Desktop navigation link animated gold underline */
+.jl-nav-link {
+  position: relative;
+  padding-bottom: 2px;
+}
+
+.jl-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: #E3B65B;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms var(--jl-ease-out);
+}
+
+.jl-nav-link:hover::after,
+.jl-nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* 6. Dropdown, mobile drawer, modal, backdrop & tab panel entrances */
+@keyframes jlDropdownEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.jl-dropdown-enter {
+  animation: jlDropdownEnter 180ms var(--jl-ease-out);
+}
+
+@keyframes jlDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.jl-drawer-enter {
+  animation: jlDrawerEnter 200ms var(--jl-ease-out);
+}
+
+@keyframes jlBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.jl-backdrop-enter {
+  animation: jlBackdropEnter 180ms ease-out;
+}
+
+@keyframes jlModalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.jl-modal-enter {
+  animation: jlModalEnter 210ms var(--jl-ease-out);
+}
+
+@keyframes jlTabPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.jl-tab-panel {
+  animation: jlTabPanelEnter 200ms var(--jl-ease-out);
+}
+
+/* 7. Polished form input focus transitions */
+.jl-input {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+/* 8. Progressive-enhancement scroll reveal (visible by default on SSR/no-JS) */
+.jl-reveal-pending {
+  opacity: 0.45;
+  transform: translateY(12px);
+}
+
+.jl-reveal-in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 420ms var(--jl-ease-out),
+    transform 420ms var(--jl-ease-out);
+}
+
+/* 9. Subtle smooth image reveal */
+@keyframes jlImgFade {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.jl-img-fade {
+  animation: jlImgFade 260ms ease-out;
+}
+
+/* 10. Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .jl-page-enter,
+  .jl-shimmer,
+  .jl-dropdown-enter,
+  .jl-drawer-enter,
+  .jl-backdrop-enter,
+  .jl-modal-enter,
+  .jl-tab-panel,
+  .jl-img-fade {
+    animation: none !important;
+  }
+
+  .jl-btn,
+  .jl-card,
+  .jl-nav-link::after,
+  .jl-input,
+  .jl-reveal-pending,
+  .jl-reveal-in {
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

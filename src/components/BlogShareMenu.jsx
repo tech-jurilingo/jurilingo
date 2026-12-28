@@ -282,7 +282,7 @@ const BlogShareMenu = ({ blogId, title, content, description }) => {
         aria-controls={menuId}
         aria-label="Share this blog"
         title="Share this blog"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-[#005F63] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#005F63]/40 rounded-md transition-colors cursor-pointer"
+        className="jl-btn inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-[#005F63] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#005F63]/40 rounded-md cursor-pointer"
       >
         <Share2 size={20} />
         <span>Share</span>
@@ -305,7 +305,7 @@ const BlogShareMenu = ({ blogId, title, content, description }) => {
           role="menu"
           aria-label="Share options"
           onKeyDown={handleMenuKeyDown}
-          className={`absolute top-full mt-2 w-60 max-w-[calc(100vw-2rem)] bg-white border border-gray-200 rounded-lg shadow-lg py-1.5 z-30 ${
+          className={`jl-dropdown-enter absolute top-full mt-2 w-60 max-w-[calc(100vw-2rem)] bg-white border border-gray-200 rounded-lg shadow-lg py-1.5 z-30 ${
             alignRight ? 'right-0' : 'left-0'
           }`}
         >

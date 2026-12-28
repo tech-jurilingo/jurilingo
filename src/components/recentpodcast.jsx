@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PlayCircle, Mic2, ChevronRight } from 'lucide-react';
 import LiteYouTubeEmbed from '@/components/LiteYouTubeEmbed';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const RecentPodcasts = ({ initialPodcasts = null }) => {
   const colors = {
@@ -85,9 +86,9 @@ const RecentPodcasts = ({ initialPodcasts = null }) => {
 
           <Link
             href="/podcasts"
-            className="hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline shrink-0"
+            className="group hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline shrink-0"
           >
-            View All Podcasts <ChevronRight size={17} />
+            View All Podcasts <ChevronRight size={17} className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
         </div>
 
@@ -96,12 +97,12 @@ const RecentPodcasts = ({ initialPodcasts = null }) => {
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-white rounded-xl overflow-hidden shadow-sm animate-pulse"
+                className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100"
               >
-                <div className="aspect-video w-full bg-gray-300" />
+                <div className="aspect-video w-full jl-shimmer" />
                 <div className="p-5">
-                  <div className="h-6 bg-gray-200 rounded w-3/4 mb-2" />
-                  <div className="h-4 bg-gray-200 rounded w-1/2" />
+                  <div className="h-6 jl-shimmer rounded w-3/4 mb-2" />
+                  <div className="h-4 jl-shimmer rounded w-1/2" />
                 </div>
               </div>
             ))}
@@ -116,10 +117,10 @@ const RecentPodcasts = ({ initialPodcasts = null }) => {
           </div>
         ) : (
           <div className={gridClass}>
-            {podcasts.map((pod) => (
+            {podcasts.map((pod, index) => (
+              <ScrollReveal key={pod._id} delayMs={index * 60} className="h-full">
               <div
-                key={pod._id}
-                className="bg-white rounded-xl overflow-hidden shadow-md hover:shadow-lg transition-all flex flex-col"
+                className="jl-card h-full bg-white rounded-xl overflow-hidden shadow-md border border-transparent flex flex-col"
               >
                 {/* Lightweight click-to-play YouTube facade */}
                 <LiteYouTubeEmbed videoId={pod.youtubeId} title={pod.title} />
@@ -142,6 +143,7 @@ const RecentPodcasts = ({ initialPodcasts = null }) => {
                   )}
                 </div>
               </div>
+              </ScrollReveal>
             ))}
           </div>
         )}

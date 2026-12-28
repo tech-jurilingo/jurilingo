@@ -4,16 +4,28 @@ import React, { useEffect, useState } from "react";
 import { Youtube, Trash2 } from "lucide-react";
 import LiteYouTubeEmbed from "@/components/LiteYouTubeEmbed";
 import { useAuth } from "@/app/contexts/AuthContext";
+import ScrollReveal from "@/components/ScrollReveal";
 
-const PodcastsList = () => {
-  const [podcasts, setPodcasts] = useState([]);
+const PodcastsList = ({ initialPodcasts = null }) => {
+  const hasInitialData = Array.isArray(initialPodcasts);
+  const [podcasts, setPodcasts] = useState(
+    hasInitialData ? initialPodcasts : []
+  );
   const { isAdmin } = useAuth();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
   const colors = { teal: "#005F63", gold: "#E3B65B", bg: "#F5F5F0" };
 
   useEffect(() => {
+    if (hasInitialData) {
+      setPodcasts(initialPodcasts);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
     const fetchData = async () => {
       try {
         setLoading(true);
@@ -27,16 +39,26 @@ const PodcastsList = () => {
           throw new Error(data?.message || "Failed to fetch podcasts");
         }
 
-        setPodcasts(data?.podcasts || []);
+        if (!cancelled) {
+          setPodcasts(data?.podcasts || []);
+        }
       } catch (err) {
-        setError(err.message || "Something went wrong while fetching podcasts");
+        if (!cancelled) {
+          setError(
+            err.message || "Something went wrong while fetching podcasts"
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchData();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasInitialData, initialPodcasts]);
 
   const handleDelete = async (podcastId, title) => {
     const confirmed = window.confirm(
@@ -98,8 +120,20 @@ const PodcastsList = () => {
         </div>
 
         {loading ? (
-          <div className="text-center py-20 text-gray-500">
-            Loading podcasts...
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100"
+              >
+                <div className="aspect-video w-full jl-shimmer" />
+                <div className="p-5 space-y-2">
+                  <div className="h-4 jl-shimmer rounded w-1/4" />
+                  <div className="h-5 jl-shimmer rounded w-3/4" />
+                  <div className="h-3 jl-shimmer rounded w-1/3" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : error ? (
           <div className="text-center py-20 text-red-500">{error}</div>
@@ -109,7 +143,7 @@ const PodcastsList = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {podcasts.map((podcast) => {
+            {podcasts.map((podcast, index) => {
               const videoId =
                 podcast.youtubeId ||
                 (typeof podcast.youtubeUrl === "string"
@@ -119,9 +153,9 @@ const PodcastsList = () => {
                   : null);
 
               return (
+                <ScrollReveal key={podcast._id} delayMs={(index % 3) * 60} className="h-full">
                 <div
-                  key={podcast._id}
-                  className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all overflow-hidden flex flex-col border border-gray-100"
+                  className="jl-card h-full bg-white rounded-xl shadow-md overflow-hidden flex flex-col border border-gray-100"
                 >
                   {/* Video Player Area (Lightweight Click-to-Play Facade) */}
                   <div className="aspect-video w-full bg-black relative group">
@@ -156,7 +190,7 @@ const PodcastsList = () => {
                         <button
                           onClick={() => handleDelete(podcast._id, podcast.title)}
                           disabled={deletingId === podcast._id}
-                          className="w-full py-2 rounded-md font-bold text-white transition-colors hover:brightness-110 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                          className="jl-btn w-full py-2 rounded-md font-bold text-white hover:brightness-110 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
                         >
                           <Trash2 size={14} />
                           {deletingId === podcast._id ? 'Deleting...' : 'Delete Podcast'}
@@ -165,6 +199,7 @@ const PodcastsList = () => {
                     </div>
                   </div>
                 </div>
+                </ScrollReveal>
               );
             })}
           </div>

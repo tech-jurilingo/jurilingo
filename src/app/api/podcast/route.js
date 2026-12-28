@@ -38,6 +38,7 @@ export async function POST(request) {
 
     const podcast = await Podcast.create({ title, youtubeUrl });
     revalidatePath("/");
+    revalidatePath("/podcasts");
 
     return NextResponse.json(
       {

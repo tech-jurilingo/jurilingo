@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { Loader2 } from "lucide-react";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
@@ -56,6 +57,7 @@ const ForgotPassword = () => {
           alt="JuriLingo Logo"
           width={120}
           height={120}
+          priority
           className="transform hover:scale-110 transition-transform duration-300"
         />
       </div>
@@ -65,19 +67,19 @@ const ForgotPassword = () => {
           Reset your password
         </h2>
         <p className="text-gray-600 max-w-sm">
-          Enter the email address associated with your account, and we'll send you a link to reset your password.
+          Enter the email address associated with your account, and we&apos;ll send you a link to reset your password.
         </p>
       </div>
 
       <div className="w-full max-w-md bg-white rounded-lg shadow-md p-8">
         {message ? (
-          <div className="text-center">
+          <div className="jl-tab-panel text-center">
             <div className="p-4 bg-green-50 text-green-800 rounded mb-6 text-sm font-medium">
               {message}
             </div>
             <Link
               href="/auth/login"
-              className="inline-block px-6 py-2 rounded font-bold text-white shadow-sm hover:brightness-110 transition-all"
+              className="jl-btn inline-block px-6 py-2 rounded font-bold text-white shadow-sm hover:shadow-md hover:brightness-110"
               style={{ backgroundColor: colors.teal }}
             >
               Return to Sign In
@@ -95,7 +97,7 @@ const ForgotPassword = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-[#005F63] focus:outline-none"
+                className="jl-input w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-[#005F63] focus:border-[#005F63] focus:outline-none"
               />
             </div>
 
@@ -104,9 +106,10 @@ const ForgotPassword = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 rounded font-bold text-white text-lg shadow-sm hover:brightness-110 disabled:opacity-60 transition-all"
+              className="jl-btn w-full py-3 rounded font-bold text-white text-lg shadow-sm hover:shadow-md hover:brightness-110 disabled:opacity-60 inline-flex items-center justify-center gap-2"
               style={{ backgroundColor: colors.teal }}
             >
+              {isSubmitting && <Loader2 size={18} className="animate-spin" />}
               {isSubmitting ? "Sending link..." : "Send Reset Link"}
             </button>
           </form>

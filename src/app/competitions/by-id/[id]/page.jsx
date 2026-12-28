@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { useAuth } from '@/app/contexts/AuthContext';
 import {
   formatEventDate,
   formatLegacyOrHtmlDescription,
@@ -36,7 +37,7 @@ import {
 
 const CompetitionDetail = () => {
   const [competition, setCompetition] = useState(null);
-  const [user, setUser] = useState(null);
+  const { user, isAdmin } = useAuth();
   const [userPayment, setUserPayment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -104,17 +105,6 @@ const CompetitionDetail = () => {
     if (!competitionId) return;
 
     try {
-      const userResponse = await fetch('/api/auth/validate-token', {
-        credentials: 'include',
-      });
-      let currentUser = null;
-      if (userResponse.ok) {
-        currentUser = await userResponse.json();
-        setUser(currentUser);
-      } else {
-        setUser(null);
-      }
-
       const response = await fetch(`/api/competition/by-id/${competitionId}`, {
         cache: 'no-store',
         credentials: 'include',
@@ -129,18 +119,6 @@ const CompetitionDetail = () => {
       if (data.success) {
         setCompetition(data.competition);
         setUserPayment(data.userPayment || null);
-
-        // If authenticated and the event has protected links, check server-side unlock status
-        if (currentUser && data.competition?.hasRestrictedLinks) {
-          fetchProtectedAccessLinks(competitionId);
-        } else {
-          setAccessState({
-            loading: false,
-            unlocked: false,
-            links: [],
-            message: '',
-          });
-        }
       } else {
         setError(data.message || 'Failed to load event');
       }
@@ -150,11 +128,34 @@ const CompetitionDetail = () => {
     } finally {
       setLoading(false);
     }
-  }, [competitionId, fetchProtectedAccessLinks]);
+  }, [competitionId]);
 
   useEffect(() => {
     loadEventData();
   }, [loadEventData]);
+
+  // Fetch protected links once authenticated and re-sync whenever payment or participant state changes
+  const participantsCount = competition?.participants?.length ?? 0;
+  const currentPaymentStatus = userPayment?.status ?? null;
+  useEffect(() => {
+    if (user && competition?.hasRestrictedLinks && competitionId) {
+      fetchProtectedAccessLinks(competitionId);
+    } else if (!user || !competition?.hasRestrictedLinks) {
+      setAccessState({
+        loading: false,
+        unlocked: false,
+        links: [],
+        message: '',
+      });
+    }
+  }, [
+    user,
+    competition?.hasRestrictedLinks,
+    competitionId,
+    currentPaymentStatus,
+    participantsCount,
+    fetchProtectedAccessLinks,
+  ]);
 
   // Clean up object URL for local screenshot preview
   useEffect(() => {
@@ -389,14 +390,24 @@ const CompetitionDetail = () => {
     }
   };
 
-  const isAdmin = user?.role === 'admin';
-
   if (loading) {
     return (
-      <div className="grow flex items-center justify-center min-h-[50vh]">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#005F63] mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading event...</p>
+      <div className="grow w-full py-12 px-4 md:px-8 bg-white">
+        <div className="max-w-5xl mx-auto space-y-6">
+          <div className="h-5 jl-shimmer rounded w-36" />
+          <div className="bg-gray-50 rounded-xl p-8 border border-gray-200 space-y-4">
+            <div className="flex gap-2">
+              <div className="h-6 jl-shimmer rounded-full w-20" />
+              <div className="h-6 jl-shimmer rounded-full w-28" />
+            </div>
+            <div className="h-10 jl-shimmer rounded w-3/4" />
+            <div className="h-4 jl-shimmer rounded w-full" />
+            <div className="h-4 jl-shimmer rounded w-5/6" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+              <div className="h-12 jl-shimmer rounded" />
+              <div className="h-12 jl-shimmer rounded" />
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -489,16 +500,16 @@ const CompetitionDetail = () => {
         <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
           <Link
             href="/events"
-            className="flex items-center text-gray-500 hover:text-[#005F63] transition-colors"
+            className="group inline-flex items-center text-gray-500 hover:text-[#005F63] transition-colors"
           >
-            <ArrowLeft size={20} className="mr-2" />
+            <ArrowLeft size={20} className="mr-2 transition-transform duration-200 group-hover:-translate-x-0.5" />
             Back to Events
           </Link>
 
           {isAdmin && (
             <Link
               href={`/events/edit/${competition._id}`}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md font-semibold text-sm bg-[#005F63] text-white hover:bg-[#004a4d] shadow-sm transition-colors"
+              className="jl-btn inline-flex items-center gap-2 px-4 py-2 rounded-md font-semibold text-sm bg-[#005F63] text-white hover:bg-[#004a4d] shadow-sm"
             >
               <Pencil size={16} />
               Edit Event
@@ -610,7 +621,7 @@ const CompetitionDetail = () => {
               <button
                 onClick={handleRegister}
                 disabled={!competition.registrationOpen || isRegistering}
-                className={`px-6 py-3 rounded-md font-bold text-lg shadow-sm transition-all ${
+                className={`jl-btn px-6 py-3 rounded-md font-bold text-lg shadow-sm ${
                   competition.registrationOpen && !isRegistering
                     ? 'bg-[#005F63] text-white hover:bg-[#004a4d] hover:shadow-md'
                     : 'bg-gray-300 text-gray-500 cursor-not-allowed'
@@ -689,7 +700,7 @@ const CompetitionDetail = () => {
                       href={lnk.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-3 px-5 py-4 rounded-lg bg-[#005F63] text-white font-semibold hover:bg-[#004a4d] transition-colors shadow-sm"
+                      className="jl-btn flex items-center justify-between gap-3 px-5 py-4 rounded-lg bg-[#005F63] text-white font-semibold hover:bg-[#004a4d] shadow-sm hover:shadow-md"
                     >
                       <span className="truncate">{lnk.label}</span>
                       <ExternalLink size={18} className="shrink-0" />
@@ -749,6 +760,8 @@ const CompetitionDetail = () => {
                     <img
                       src={qrImageSrc}
                       alt="UPI Payment QR Code"
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-contain"
                     />
                   </div>
@@ -784,7 +797,7 @@ const CompetitionDetail = () => {
                       <button
                         type="button"
                         onClick={() => handleCopyUpi(competition.upiId)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 shrink-0"
+                        className="jl-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 shrink-0"
                       >
                         {upiCopied ? (
                           <>
@@ -966,7 +979,7 @@ const CompetitionDetail = () => {
                           placeholder="E.g., 435612345678"
                           required
                           maxLength={25}
-                          className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-800 font-mono text-sm focus:border-[#005F63] focus:outline-none"
+                          className="jl-input w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-800 font-mono text-sm focus:border-[#005F63] focus:ring-2 focus:ring-[#005F63]/15 focus:outline-none"
                         />
                         <p className="text-xs text-gray-500 mt-1">
                           10–25 letters/digits, no spaces (found in PhonePe
@@ -986,7 +999,7 @@ const CompetitionDetail = () => {
                           type="date"
                           value={transactionDate}
                           onChange={(e) => setTransactionDate(e.target.value)}
-                          className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-800 text-sm focus:border-[#005F63] focus:outline-none"
+                          className="jl-input w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-800 text-sm focus:border-[#005F63] focus:ring-2 focus:ring-[#005F63]/15 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -1024,7 +1037,7 @@ const CompetitionDetail = () => {
                       <button
                         type="submit"
                         disabled={paymentSubmitting}
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-md font-bold text-white bg-[#005F63] hover:bg-[#004a4d] disabled:opacity-50 shadow-sm transition-colors"
+                        className="jl-btn inline-flex items-center gap-2 px-6 py-3 rounded-md font-bold text-white bg-[#005F63] hover:bg-[#004a4d] disabled:opacity-50 shadow-sm hover:shadow-md"
                       >
                         <Upload size={18} />
                         {paymentSubmitting
@@ -1044,11 +1057,11 @@ const CompetitionDetail = () => {
         {/* Own Screenshot Modal */}
         {viewingOwnScreenshot && userPayment?.screenshotUrl && (
           <div
-            className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+            className="jl-backdrop-enter fixed inset-0 z-50 bg-black/70 backdrop-blur-[1px] flex items-center justify-center p-4"
             onClick={() => setViewingOwnScreenshot(false)}
           >
             <div
-              className="bg-white rounded-xl max-w-2xl w-full p-6 space-y-4"
+              className="jl-modal-enter bg-white rounded-xl max-w-2xl w-full p-6 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
@@ -1091,7 +1104,7 @@ const CompetitionDetail = () => {
               {isPaid && (
                 <Link
                   href="/dashboard"
-                  className="px-4 py-2 rounded-md text-sm font-semibold bg-[#005F63] text-white hover:bg-[#004a4d]"
+                  className="jl-btn px-4 py-2 rounded-md text-sm font-semibold bg-[#005F63] text-white hover:bg-[#004a4d]"
                 >
                   Open Payment Verification Dashboard
                 </Link>
@@ -1140,7 +1153,7 @@ const CompetitionDetail = () => {
                             handleApprove(item._id, item.user?._id)
                           }
                           disabled={processingUserId === item.user?._id}
-                          className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                          className="jl-btn px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                         >
                           <CheckCircle size={16} />
                           {processingUserId === item.user?._id
@@ -1150,7 +1163,7 @@ const CompetitionDetail = () => {
                         <button
                           onClick={() => handleReject(item._id, item.user?._id)}
                           disabled={processingUserId === item.user?._id}
-                          className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                          className="jl-btn px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                         >
                           <XCircle size={16} />
                           Reject

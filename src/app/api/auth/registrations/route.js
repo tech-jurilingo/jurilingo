@@ -21,13 +21,19 @@ export async function GET(request) {
 
     const users = await User.find({ role: "competitor" })
       .select("name email phonenumber role")
-      .sort({ _id: -1 });
+      .sort({ _id: -1 })
+      .lean();
 
-    return NextResponse.json({
-      success: true,
-      totalRegistrations: users.length,
-      users,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        totalRegistrations: users.length,
+        users,
+      },
+      {
+        headers: { "Cache-Control": "private, no-store" },
+      }
+    );
   } catch (error) {
     console.error("Error fetching registrations:", error);
     return NextResponse.json(

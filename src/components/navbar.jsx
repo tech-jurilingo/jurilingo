@@ -72,7 +72,7 @@ const Navbar = () => {
             <Link
               key={link.name}
               href={link.href}
-              className="text-lg font-medium text-white transition-colors hover:text-[#E3B65B]"
+              className="jl-nav-link text-lg font-medium text-white transition-colors hover:text-[#E3B65B]"
             >
               {link.name}
             </Link>
@@ -82,7 +82,7 @@ const Navbar = () => {
           {!loading && user && (
             <Link
               href="/dashboard"
-              className="text-lg font-medium text-white hover:text-[#E3B65B]"
+              className="jl-nav-link text-lg font-medium text-white transition-colors hover:text-[#E3B65B]"
             >
               Dashboard
             </Link>
@@ -93,27 +93,27 @@ const Navbar = () => {
             <button
               onClick={() => setIsAboutOpen((v) => !v)}
               onMouseEnter={() => setIsAboutOpen(true)}
-              className="flex items-center gap-1 text-lg font-medium text-white hover:text-[#E3B65B]"
+              className="flex items-center gap-1 text-lg font-medium text-white transition-colors hover:text-[#E3B65B]"
             >
               About
               <ChevronDown
                 size={18}
-                className={`transition-transform ${isAboutOpen ? 'rotate-180' : ''}`}
+                className={`transition-transform duration-200 ${isAboutOpen ? 'rotate-180' : ''}`}
               />
             </button>
 
             {isAboutOpen && (
               <div
-                className="absolute top-full right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-2"
+                className="jl-dropdown-enter absolute top-full right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-gray-100 py-2"
                 onMouseLeave={() => setIsAboutOpen(false)}
               >
-                <Link href="/about/jurilingo" className="block px-4 py-2 hover:bg-gray-100">
+                <Link href="/about/jurilingo" className="block px-4 py-2 transition-colors hover:bg-gray-100">
                   JuriLingo
                 </Link>
-                <Link href="/about/founder" className="block px-4 py-2 hover:bg-gray-100">
+                <Link href="/about/founder" className="block px-4 py-2 transition-colors hover:bg-gray-100">
                   Founder
                 </Link>
-                <Link href="/about/team" className="block px-4 py-2 hover:bg-gray-100">
+                <Link href="/about/team" className="block px-4 py-2 transition-colors hover:bg-gray-100">
                   The Team
                 </Link>
               </div>
@@ -126,24 +126,24 @@ const Navbar = () => {
               <button
                 onClick={() => setIsAdminOpen((v) => !v)}
                 onMouseEnter={() => setIsAdminOpen(true)}
-                className="flex items-center gap-1 text-lg font-medium text-white hover:text-[#E3B65B]"
+                className="flex items-center gap-1 text-lg font-medium text-white transition-colors hover:text-[#E3B65B]"
               >
                 Admin
                 <ChevronDown
                   size={18}
-                  className={`transition-transform ${isAdminOpen ? 'rotate-180' : ''}`}
+                  className={`transition-transform duration-200 ${isAdminOpen ? 'rotate-180' : ''}`}
                 />
               </button>
 
               {isAdminOpen && (
                 <div
-                  className="absolute top-full right-0 mt-2 w-52 bg-white rounded-md shadow-lg py-2"
+                  className="jl-dropdown-enter absolute top-full right-0 mt-2 w-52 bg-white rounded-md shadow-lg border border-gray-100 py-2"
                   onMouseLeave={() => setIsAdminOpen(false)}
                 >
-                  <Link href="/blogs/new" className="block px-4 py-2 hover:bg-gray-100">Add Blogs</Link>
-                  <Link href="/events/new" className="block px-4 py-2 hover:bg-gray-100">Add Event</Link>
-                  <Link href="/podcasts/new" className="block px-4 py-2 hover:bg-gray-100">Add Podcasts</Link>
-                  <Link href="/announcements/new" className="block px-4 py-2 hover:bg-gray-100 font-semibold" style={{ color: '#005F63' }}>Add Announcement</Link>
+                  <Link href="/blogs/new" className="block px-4 py-2 transition-colors hover:bg-gray-100">Add Blogs</Link>
+                  <Link href="/events/new" className="block px-4 py-2 transition-colors hover:bg-gray-100">Add Event</Link>
+                  <Link href="/podcasts/new" className="block px-4 py-2 transition-colors hover:bg-gray-100">Add Podcasts</Link>
+                  <Link href="/announcements/new" className="block px-4 py-2 transition-colors hover:bg-gray-100 font-semibold" style={{ color: '#005F63' }}>Add Announcement</Link>
                 </div>
               )}
             </div>
@@ -155,18 +155,18 @@ const Navbar = () => {
               {user ? (
                 <button
                   onClick={handleLogout}
-                  className="text-white text-lg font-medium hover:underline decoration-[#E3B65B]"
+                  className="jl-nav-link text-white text-lg font-medium transition-colors hover:text-[#E3B65B]"
                 >
                   Logout
                 </button>
               ) : (
                 <>
-                  <Link href="/auth/login" className="text-white text-lg hover:text-[#E3B65B]">
+                  <Link href="/auth/login" className="jl-nav-link text-white text-lg transition-colors hover:text-[#E3B65B]">
                     Login
                   </Link>
                   <Link
                     href="/auth/register"
-                    className="px-6 py-2 rounded-md font-bold text-lg shadow-sm"
+                    className="jl-btn px-6 py-2 rounded-md font-bold text-lg shadow-sm hover:shadow-md hover:brightness-105"
                     style={{ backgroundColor: colors.gold, color: colors.teal }}
                   >
                     Register
@@ -179,7 +179,11 @@ const Navbar = () => {
 
         {/* MOBILE MENU BUTTON */}
         <div className="md:hidden">
-          <button onClick={() => setIsMobileMenuOpen((v) => !v)} className="text-white">
+          <button
+            onClick={() => setIsMobileMenuOpen((v) => !v)}
+            aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="text-white p-1.5 rounded-md hover:bg-white/10 active:scale-95 transition-all"
+          >
             {isMobileMenuOpen ? <X size={28} /> : <Menu size={28} />}
           </button>
         </div>
@@ -187,7 +191,7 @@ const Navbar = () => {
 
       {/* MOBILE DROPDOWN */}
       {isMobileMenuOpen && (
-        <div className="md:hidden pt-4 pb-6 border-t border-white/20 mt-2 space-y-4">
+        <div className="jl-drawer-enter md:hidden pt-4 pb-6 border-t border-white/20 mt-2 space-y-4">
 
           {navLinks.map((link) => (
             <Link
@@ -243,17 +247,17 @@ const Navbar = () => {
                     handleLogout();
                     setIsMobileMenuOpen(false);
                   }}
-                  className="py-2 text-white border border-white rounded"
+                  className="jl-btn py-2 text-white border border-white rounded hover:bg-white/10"
                 >
                   Logout
                 </button>
               ) : (
                 <>
-                  <Link href="/auth/login" className="py-2 text-white border border-white rounded text-center hover:bg-white/10" onClick={() => setIsMobileMenuOpen(false)}>Login</Link>
+                  <Link href="/auth/login" className="jl-btn py-2 text-white border border-white rounded text-center hover:bg-white/10" onClick={() => setIsMobileMenuOpen(false)}>Login</Link>
 
                   <Link
                     href="/auth/register"
-                    className="py-2 font-bold text-center rounded"
+                    className="jl-btn py-2 font-bold text-center rounded hover:brightness-105"
                     style={{ backgroundColor: colors.gold, color: colors.teal }}
                     onClick={() => setIsMobileMenuOpen(false)}
                   >

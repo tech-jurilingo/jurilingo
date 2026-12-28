@@ -2,26 +2,36 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const colors = {
   teal: '#005F63',
   gold: '#E3B65B',
 };
 
-const TheTeam = () => {
-  const [teamMembers, setTeamMembers] = useState([]);
-  const [loading, setLoading] = useState(true);
+const TheTeam = ({ initialMembers = null }) => {
+  const hasInitialData = Array.isArray(initialMembers);
+  const [teamMembers, setTeamMembers] = useState(
+    hasInitialData ? initialMembers : []
+  );
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (hasInitialData) {
+      setTeamMembers(initialMembers);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
     async function fetchTeamMembers() {
       try {
         setLoading(true);
         setError('');
 
-        const response = await fetch('/api/team', {
-          cache: 'no-store',
-        });
+        const response = await fetch('/api/team');
 
         const data = await response.json();
 
@@ -31,19 +41,25 @@ const TheTeam = () => {
           );
         }
 
-        setTeamMembers(
-          Array.isArray(data.members) ? data.members : []
-        );
+        if (!cancelled) {
+          setTeamMembers(
+            Array.isArray(data.members) ? data.members : []
+          );
+        }
       } catch (err) {
         console.error('Team members fetch error:', err);
-        setError(err.message || 'Unable to load the team.');
+        if (!cancelled) setError(err.message || 'Unable to load the team.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     fetchTeamMembers();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasInitialData, initialMembers]);
 
   return (
     <section
@@ -74,8 +90,21 @@ const TheTeam = () => {
 
         {/* Loading */}
         {loading && (
-          <div className="text-center py-16 text-gray-500">
-            Loading team members...
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+            {[1, 2].map((i) => (
+              <div
+                key={i}
+                className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
+              >
+                <div className="w-full h-[450px] jl-shimmer" />
+                <div className="p-8 space-y-3">
+                  <div className="h-7 jl-shimmer rounded w-1/2" />
+                  <div className="h-4 jl-shimmer rounded w-1/3" />
+                  <div className="h-4 jl-shimmer rounded w-full" />
+                  <div className="h-4 jl-shimmer rounded w-5/6" />
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -85,7 +114,7 @@ const TheTeam = () => {
             <p className="text-red-600">{error}</p>
             <button
               onClick={() => window.location.reload()}
-              className="mt-4 px-5 py-2 rounded-lg bg-[#005F63] text-white"
+              className="jl-btn mt-4 px-5 py-2 rounded-lg bg-[#005F63] text-white"
             >
               Try Again
             </button>
@@ -102,20 +131,21 @@ const TheTeam = () => {
         {/* Team Members */}
         {!loading && !error && teamMembers.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-            {teamMembers.map((member) => (
+            {teamMembers.map((member, index) => (
+              <ScrollReveal key={member._id} delayMs={(index % 2) * 60} className="h-full">
               <div
-                key={member._id}
-                className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow duration-300"
+                className="group jl-card h-full bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
               >
 
                 {/* Image Section */}
-                <div className="w-full h-[450px] bg-gray-200 relative">
+                <div className="w-full h-[450px] bg-gray-200 relative overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={member.imagePath}
                     alt={member.name}
                     loading="lazy"
                     decoding="async"
-                    className="w-full h-full object-cover"
+                    className="jl-img-fade w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     onError={(e) => {
                       e.currentTarget.onerror = null;
                       e.currentTarget.src =
@@ -143,6 +173,7 @@ const TheTeam = () => {
                 </div>
 
               </div>
+              </ScrollReveal>
             ))}
           </div>
         )}

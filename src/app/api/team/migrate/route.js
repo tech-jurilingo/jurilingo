@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import TeamMember from "@/models/TeamMember";
 import { verifyToken } from "@/middlewares/auth";
@@ -53,6 +54,7 @@ export async function POST(request) {
     }));
 
     const result = await TeamMember.bulkWrite(operations);
+    revalidatePath("/about/team");
 
     return NextResponse.json({
       success: true,

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
 import Competition from '@/models/Competition';
@@ -101,6 +102,9 @@ export async function POST(request, { params }) {
           $pull: { waitlist: { user: competitorId } },
         }
       );
+      revalidatePath('/');
+      revalidatePath('/events');
+      revalidatePath('/competitions');
     } else {
       // On rejection, keep competitor out of participants and mark waitlist entry rejected
       const eventDoc = await Competition.findById(eventId);

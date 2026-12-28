@@ -52,7 +52,7 @@ export async function GET(request, { params }) {
 
     return NextResponse.json(
       { success: true, announcement },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { "Cache-Control": "private, no-store" } }
     );
   } catch (error) {
     console.error("Error fetching announcement:", error);
@@ -119,6 +119,7 @@ async function updateAnnouncement(request, { params }) {
     const detached = previousUrls.filter((url) => !currentUrls.has(url));
     await removeUnreferencedFiles(detached);
     revalidatePath("/");
+    revalidatePath("/announcements");
 
     return NextResponse.json({
       success: true,
@@ -167,6 +168,7 @@ export async function DELETE(request, { params }) {
     // Remove stored banner/attachments unless another record still uses them.
     await removeUnreferencedFiles(collectStoredUrls(deletedAnnouncement));
     revalidatePath("/");
+    revalidatePath("/announcements");
 
     return NextResponse.json({
       success: true,

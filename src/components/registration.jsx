@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Eye, EyeOff, Mail, ArrowLeft } from "lucide-react";
+import { Eye, EyeOff, Mail, ArrowLeft, Loader2 } from "lucide-react";
 
 const Registration = () => {
   const [formData, setFormData] = useState({
@@ -210,6 +210,7 @@ const Registration = () => {
           alt="JuriLingo Logo"
           width={120}
           height={120}
+          priority
           className="transform group-hover:scale-110 transition-transform duration-300"
         />
       </div>
@@ -229,7 +230,7 @@ const Registration = () => {
       {/* Form Card */}
       <div className="w-full max-w-md bg-white rounded-lg shadow-md p-8">
         {step === "details" ? (
-          <>
+          <div key="step-details" className="jl-tab-panel">
             <h3 className="text-xl font-bold text-[#002B36] mb-6">
               Account Information
             </h3>
@@ -245,7 +246,7 @@ const Registration = () => {
                   name="fullName"
                   value={formData.fullName}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent transition-all"
+                  className="jl-input w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent"
                   required
                 />
               </div>
@@ -260,7 +261,7 @@ const Registration = () => {
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent transition-all"
+                  className="jl-input w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent"
                   required
                 />
               </div>
@@ -275,7 +276,7 @@ const Registration = () => {
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent transition-all"
+                  className="jl-input w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent"
                   required
                 />
               </div>
@@ -291,12 +292,12 @@ const Registration = () => {
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
-                    className="w-full px-3 py-2 pr-10 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent transition-all"
+                    className="jl-input w-full px-3 py-2 pr-10 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent"
                     required
                   />
                   <button
                     type="button"
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700 cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
                     onClick={() => setShowPassword(!showPassword)}
                   >
                     {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -315,12 +316,12 @@ const Registration = () => {
                     name="confirmPassword"
                     value={formData.confirmPassword}
                     onChange={handleChange}
-                    className="w-full px-3 py-2 pr-10 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent transition-all"
+                    className="jl-input w-full px-3 py-2 pr-10 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent"
                     required
                   />
                   <button
                     type="button"
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700 cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
                     onClick={() =>
                       setShowConfirmPassword(!showConfirmPassword)
                     }
@@ -345,15 +346,16 @@ const Registration = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 rounded font-bold text-white text-lg mt-4 hover:brightness-110 transition-all shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                className="jl-btn w-full py-3 rounded font-bold text-white text-lg mt-4 hover:brightness-110 shadow-sm hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
                 style={{ backgroundColor: colors.teal }}
               >
+                {isSubmitting && <Loader2 size={18} className="animate-spin" />}
                 {isSubmitting ? "Sending Code..." : "Send Verification Code"}
               </button>
             </form>
-          </>
+          </div>
         ) : (
-          <>
+          <div key="step-verify" className="jl-tab-panel">
             <button
               type="button"
               onClick={() => {
@@ -362,9 +364,9 @@ const Registration = () => {
                 setError("");
                 setInfoMessage("");
               }}
-              className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#005F63] mb-4 transition-colors"
+              className="group inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#005F63] mb-4 transition-colors"
             >
-              <ArrowLeft size={16} />
+              <ArrowLeft size={16} className="transition-transform duration-200 group-hover:-translate-x-0.5" />
               Edit Details / Change Email
             </button>
 
@@ -398,7 +400,7 @@ const Registration = () => {
                   placeholder="Enter 6-digit code"
                   value={otp}
                   onChange={handleOtpChange}
-                  className="w-full px-3 py-3 border border-gray-300 rounded text-center text-2xl font-mono tracking-[0.4em] text-[#002B36] focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent transition-all"
+                  className="jl-input w-full px-3 py-3 border border-gray-300 rounded text-center text-2xl font-mono tracking-[0.4em] text-[#002B36] focus:outline-none focus:ring-2 focus:ring-[#005F63] focus:border-transparent"
                   required
                 />
               </div>
@@ -412,9 +414,10 @@ const Registration = () => {
               <button
                 type="submit"
                 disabled={isSubmitting || otp.length !== 6}
-                className="w-full py-3 rounded font-bold text-white text-lg hover:brightness-110 transition-all shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                className="jl-btn w-full py-3 rounded font-bold text-white text-lg hover:brightness-110 shadow-sm hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
                 style={{ backgroundColor: colors.teal }}
               >
+                {isSubmitting && <Loader2 size={18} className="animate-spin" />}
                 {isSubmitting ? "Verifying..." : "Verify & Register"}
               </button>
 
@@ -423,7 +426,7 @@ const Registration = () => {
                   type="button"
                   onClick={handleResendOtp}
                   disabled={resendCooldown > 0 || isResending}
-                  className="text-sm font-semibold text-[#005F63] hover:underline disabled:text-gray-400 disabled:no-underline disabled:cursor-not-allowed"
+                  className="text-sm font-semibold text-[#005F63] hover:underline disabled:text-gray-400 disabled:no-underline disabled:cursor-not-allowed transition-colors"
                 >
                   {isResending
                     ? "Resending code..."
@@ -433,7 +436,7 @@ const Registration = () => {
                 </button>
               </div>
             </form>
-          </>
+          </div>
         )}
 
         {/* Footer Links */}

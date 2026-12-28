@@ -36,5 +36,8 @@ const TeamMemberSchema = new mongoose.Schema(
   }
 );
 
+// Additive index for ordered public team profile queries
+TeamMemberSchema.index({ displayOrder: 1, createdAt: 1 });
+
 export default mongoose.models.TeamMember ||
   mongoose.model("TeamMember", TeamMemberSchema);

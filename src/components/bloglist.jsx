@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -10,11 +9,15 @@ import {
   Eye,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useAuth } from '@/app/contexts/AuthContext';
+import { extractPlainText } from '@/lib/eventUtils';
+import ScrollReveal from '@/components/ScrollReveal';
 
-const BlogsList = () => {
-  const [blogs, setBlogs] = useState([]);
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+const BlogsList = ({ initialBlogs = null }) => {
+  const hasInitialData = Array.isArray(initialBlogs);
+  const [blogs, setBlogs] = useState(hasInitialData ? initialBlogs : []);
+  const { user, isAdmin, clearAuth } = useAuth();
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [likingId, setLikingId] = useState(null);
@@ -26,18 +29,16 @@ const BlogsList = () => {
   };
 
   useEffect(() => {
+    if (hasInitialData) {
+      setBlogs(initialBlogs);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
     const fetchData = async () => {
       try {
-        const userResponse = await fetch(
-          '/api/auth/validate-token',
-          { credentials: 'include' }
-        );
-
-        if (userResponse.ok) {
-          const userData = await userResponse.json();
-          setUser(userData);
-        }
-
         const response = await fetch('/api/blog');
 
         if (!response.ok) {
@@ -46,21 +47,27 @@ const BlogsList = () => {
 
         const data = await response.json();
 
-        if (data.success) {
-          setBlogs(data.blogs || []);
-        } else {
-          setError(data.message || 'Failed to load blogs');
+        if (!cancelled) {
+          if (data.success) {
+            setBlogs(data.blogs || []);
+          } else {
+            setError(data.message || 'Failed to load blogs');
+          }
         }
       } catch (err) {
         console.error('Error fetching blogs:', err);
-        setError(err.message || 'Failed to load blogs');
+        if (!cancelled) setError(err.message || 'Failed to load blogs');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchData();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasInitialData, initialBlogs]);
 
   const handleLikeToggle = async (blogId) => {
     if (!user || likingId) return;
@@ -79,7 +86,7 @@ const BlogsList = () => {
       const data = await response.json();
 
       if (response.status === 401) {
-        setUser(null);
+        clearAuth();
         alert('Please log in to like this blog.');
         return;
       }
@@ -136,20 +143,15 @@ const BlogsList = () => {
     }
   };
 
-  const stripHtml = (html) => {
-    const temp = document.createElement('div');
-    temp.innerHTML = html;
-    return temp.textContent || temp.innerText || '';
-  };
-
-  const getExcerpt = (content, maxLength = 150) => {
-    const text = stripHtml(content || '');
+  const getExcerpt = (blog, maxLength = 150) => {
+    if (typeof blog.excerpt === 'string' && blog.excerpt.length > 0) {
+      return blog.excerpt;
+    }
+    const text = extractPlainText(blog.content || '');
     return text.length > maxLength
       ? text.substring(0, maxLength) + '...'
       : text;
   };
-
-  const isAdmin = user?.role === 'admin';
 
   const hasLiked = (blog) =>
     user &&
@@ -179,16 +181,16 @@ const BlogsList = () => {
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100 animate-pulse"
+                className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100"
               >
                 <div className="p-6">
-                  <div className="h-4 bg-gray-200 rounded w-1/3 mb-3" />
-                  <div className="h-6 bg-gray-200 rounded w-full mb-2" />
-                  <div className="h-6 bg-gray-200 rounded w-3/4 mb-4" />
-                  <div className="h-4 bg-gray-200 rounded w-1/2 mb-4" />
-                  <div className="h-3 bg-gray-200 rounded w-full mb-2" />
-                  <div className="h-3 bg-gray-200 rounded w-full mb-2" />
-                  <div className="h-3 bg-gray-200 rounded w-2/3" />
+                  <div className="h-4 jl-shimmer rounded w-1/3 mb-3" />
+                  <div className="h-6 jl-shimmer rounded w-full mb-2" />
+                  <div className="h-6 jl-shimmer rounded w-3/4 mb-4" />
+                  <div className="h-4 jl-shimmer rounded w-1/2 mb-4" />
+                  <div className="h-3 jl-shimmer rounded w-full mb-2" />
+                  <div className="h-3 jl-shimmer rounded w-full mb-2" />
+                  <div className="h-3 jl-shimmer rounded w-2/3" />
                 </div>
               </div>
             ))}
@@ -198,7 +200,7 @@ const BlogsList = () => {
             <p className="text-red-600 mb-4">{error}</p>
             <button
               onClick={() => window.location.reload()}
-              className="px-6 py-2 bg-[#005F63] text-white rounded-md hover:brightness-110 transition-all"
+              className="jl-btn px-6 py-2 bg-[#005F63] text-white rounded-md hover:brightness-110"
             >
               Retry
             </button>
@@ -210,10 +212,10 @@ const BlogsList = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
 
-            {blogs.map((blog) => (
+            {blogs.map((blog, index) => (
+              <ScrollReveal key={blog._id} delayMs={(index % 3) * 60} className="h-full">
               <div
-                key={blog._id}
-                className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all overflow-hidden flex flex-col border border-gray-100"
+                className="jl-card h-full bg-white rounded-xl shadow-md overflow-hidden flex flex-col border border-gray-100"
               >
                 <div className="p-6 grow">
 
@@ -238,7 +240,7 @@ const BlogsList = () => {
                   </div>
 
                   <p className="text-gray-600 text-sm line-clamp-3 mb-4">
-                    {getExcerpt(blog.content)}
+                    {getExcerpt(blog)}
                   </p>
 
                   {/* Likes and views */}
@@ -257,11 +259,11 @@ const BlogsList = () => {
                     >
                       <Heart
                         size={18}
-                        className={
+                        className={`transition-transform duration-150 ${
                           hasLiked(blog)
-                            ? 'fill-red-500 text-red-500'
-                            : ''
-                        }
+                            ? 'fill-red-500 text-red-500 scale-105'
+                            : 'hover:scale-110'
+                        }`}
                       />
                       {blog.likes?.length || 0} Likes
                       {likingId === blog._id ? '...' : ''}
@@ -279,7 +281,7 @@ const BlogsList = () => {
 
                   <Link
                     href={`/blogs/view/${blog._id}`}
-                    className="w-full py-2 rounded-md font-bold text-white transition-colors hover:brightness-110 flex items-center justify-center gap-2"
+                    className="jl-btn w-full py-2 rounded-md font-bold text-white hover:brightness-110 flex items-center justify-center gap-2"
                     style={{ backgroundColor: colors.teal }}
                   >
                     Read Article
@@ -289,7 +291,7 @@ const BlogsList = () => {
                     <button
                       onClick={() => handleDelete(blog._id, blog.title)}
                       disabled={deletingId === blog._id}
-                      className="w-full py-2 rounded-md font-bold text-white transition-colors hover:brightness-110 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="jl-btn w-full py-2 rounded-md font-bold text-white hover:brightness-110 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Trash2 size={16} />
                       {deletingId === blog._id ? 'Deleting...' : 'Delete'}
@@ -298,6 +300,7 @@ const BlogsList = () => {
 
                 </div>
               </div>
+              </ScrollReveal>
             ))}
 
           </div>

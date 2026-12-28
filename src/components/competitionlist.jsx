@@ -3,30 +3,35 @@
 import React, { useEffect, useState } from "react";
 import { Calendar, Users, Trash2, Pencil } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "@/app/contexts/AuthContext";
 import { extractPlainText, formatEventDate } from "@/lib/eventUtils";
 import { resolveEventIsPaid } from "@/lib/paymentUtils";
+import ScrollReveal from "@/components/ScrollReveal";
 
-const CompetitionsList = () => {
-  const [competitions, setCompetitions] = useState([]);
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+const CompetitionsList = ({ initialEvents = null }) => {
+  const hasInitialData = Array.isArray(initialEvents);
+  const [competitions, setCompetitions] = useState(
+    hasInitialData ? initialEvents : []
+  );
+  const { isAdmin } = useAuth();
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState("");
   const [processingId, setProcessingId] = useState(null);
   const colors = { teal: "#005F63", gold: "#E3B65B", bg: "#F5F5F0" };
 
   useEffect(() => {
+    if (hasInitialData) {
+      setCompetitions(initialEvents);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
     const fetchData = async () => {
       try {
         setLoading(true);
         setError("");
-
-        const userResponse = await fetch('/api/auth/validate-token', {
-          credentials: 'include',
-        });
-        if (userResponse.ok) {
-          const userData = await userResponse.json();
-          setUser(userData);
-        }
 
         const res = await fetch("/api/competition", { method: "GET" });
         const data = await res.json().catch(() => null);
@@ -35,16 +40,24 @@ const CompetitionsList = () => {
           throw new Error(data?.message || "Failed to fetch events");
         }
 
-        setCompetitions(data?.competitions || []);
+        if (!cancelled) {
+          setCompetitions(data?.competitions || []);
+        }
       } catch (err) {
-        setError(err.message || "Something went wrong while fetching events");
+        if (!cancelled) {
+          setError(err.message || "Something went wrong while fetching events");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchData();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasInitialData, initialEvents]);
 
   const handleDelete = async (competitionId, title) => {
     const confirmed = window.confirm(
@@ -77,8 +90,6 @@ const CompetitionsList = () => {
     }
   };
 
-  const isAdmin = user?.role === 'admin';
-
   return (
     <div
       className="grow w-full py-12 px-4 md:px-8"
@@ -96,8 +107,21 @@ const CompetitionsList = () => {
         </div>
 
         {loading ? (
-          <div className="text-center py-20 text-gray-500">
-            Loading events...
+          <div className="space-y-6">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="bg-white rounded-xl shadow-md border border-gray-100 p-6 md:p-8 space-y-4"
+              >
+                <div className="flex gap-2">
+                  <div className="h-5 w-16 jl-shimmer rounded-full" />
+                  <div className="h-5 w-28 jl-shimmer rounded-full" />
+                </div>
+                <div className="h-7 w-2/3 jl-shimmer rounded" />
+                <div className="h-4 w-1/2 jl-shimmer rounded" />
+                <div className="h-4 w-full jl-shimmer rounded" />
+              </div>
+            ))}
           </div>
         ) : error ? (
           <div className="text-center py-20 text-red-500">{error}</div>
@@ -107,21 +131,25 @@ const CompetitionsList = () => {
           </div>
         ) : (
           <div className="space-y-6">
-            {competitions.map((comp) => {
+            {competitions.map((comp, index) => {
               const isActive = comp.status === "active";
               const isRegistrationOpen = comp.registrationOpen;
-              const participantsCount = comp.participants?.length || 0;
+              const participantsCount =
+                comp.participantsCount ?? comp.participants?.length ?? 0;
               const isProcessing = processingId === comp._id;
               const startDateText = formatEventDate(comp.startDate, { month: "short" });
               const endDateText = formatEventDate(comp.endDate, { month: "short" });
               const regStartText = formatEventDate(comp.registrationStartDate, { month: "short" });
               const regEndText = formatEventDate(comp.registrationEndDate, { month: "short" });
-              const plainExcerpt = extractPlainText(comp.description);
+              const plainExcerpt =
+                typeof comp.excerpt === "string"
+                  ? comp.excerpt
+                  : extractPlainText(comp.description);
 
               return (
+                <ScrollReveal key={comp._id} delayMs={Math.min(index, 3) * 50}>
                 <div
-                  key={comp._id}
-                  className="bg-white rounded-xl shadow-md border border-gray-100 p-6 md:p-8 flex flex-col gap-6 transition-all hover:shadow-lg"
+                  className="jl-card bg-white rounded-xl shadow-md border border-gray-100 p-6 md:p-8 flex flex-col gap-6"
                 >
                   <div className="flex flex-col md:flex-row gap-6">
 
@@ -208,7 +236,7 @@ const CompetitionsList = () => {
                     <div className="flex flex-col justify-center gap-3 min-w-[220px] border-t md:border-t-0 md:border-l border-gray-100 pt-6 md:pt-0 md:pl-6">
                       <Link
                         href={`/events/by-id/${comp._id}`}
-                        className="w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm transition-all bg-gray-100 text-[#005F63] hover:bg-gray-200 text-center"
+                        className="jl-btn w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm bg-gray-100 text-[#005F63] hover:bg-gray-200 text-center"
                       >
                         View Details
                       </Link>
@@ -217,7 +245,7 @@ const CompetitionsList = () => {
                         <>
                           <Link
                             href={`/events/edit/${comp._id}`}
-                            className="w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm transition-all bg-[#005F63] text-white hover:bg-[#004a4d] hover:shadow-md flex items-center justify-center gap-2"
+                            className="jl-btn w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm bg-[#005F63] text-white hover:bg-[#004a4d] hover:shadow-md flex items-center justify-center gap-2"
                           >
                             <Pencil size={18} />
                             Edit Event
@@ -226,7 +254,7 @@ const CompetitionsList = () => {
                           <button
                             onClick={() => handleDelete(comp._id, comp.title)}
                             disabled={isProcessing}
-                            className="w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm transition-all bg-red-600 text-white hover:bg-red-700 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                            className="jl-btn w-full px-8 py-3 rounded-md font-bold text-lg shadow-sm bg-red-600 text-white hover:bg-red-700 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                           >
                             <Trash2 size={18} />
                             {isProcessing ? "Deleting..." : "Delete"}
@@ -236,6 +264,7 @@ const CompetitionsList = () => {
                     </div>
                   </div>
                 </div>
+                </ScrollReveal>
               );
             })}
           </div>

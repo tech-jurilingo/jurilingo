@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/app/contexts/AuthContext';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TiptapLink from '@tiptap/extension-link';
@@ -135,7 +136,8 @@ const CompetitionEditor = ({ eventId = null }) => {
   const [loadedDescription, setLoadedDescription] = useState(null);
   const [isLoadingExisting, setIsLoadingExisting] = useState(isEditing);
   const [loadError, setLoadError] = useState('');
-  const [authState, setAuthState] = useState({ loading: true, isAdmin: false });
+  const { loading: authLoading, isAdmin } = useAuth();
+  const authState = { loading: authLoading, isAdmin };
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -189,40 +191,6 @@ const CompetitionEditor = ({ eventId = null }) => {
 
     immediatelyRender: false,
   });
-
-  // --------------------------------------------------
-  // VERIFY ADMIN ACCESS ON CLIENT (server also enforces auth)
-  // --------------------------------------------------
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const checkAuth = async () => {
-      try {
-        const response = await fetch('/api/auth/validate-token', {
-          credentials: 'include',
-        });
-        if (!cancelled) {
-          if (response.ok) {
-            const data = await response.json().catch(() => null);
-            setAuthState({ loading: false, isAdmin: data?.role === 'admin' });
-          } else {
-            setAuthState({ loading: false, isAdmin: false });
-          }
-        }
-      } catch {
-        if (!cancelled) {
-          setAuthState({ loading: false, isAdmin: false });
-        }
-      }
-    };
-
-    checkAuth();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // --------------------------------------------------
   // LOAD EXISTING EVENT WHEN EDITING

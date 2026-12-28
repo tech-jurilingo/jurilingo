@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -13,6 +12,8 @@ import {
   Paperclip,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useAuth } from '@/app/contexts/AuthContext';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const categoryConfig = {
   Blog: {
@@ -33,43 +34,22 @@ const categoryConfig = {
   },
 };
 
-const AnnouncementsList = () => {
-  const [announcements, setAnnouncements] = useState([]);
-  const [loading, setLoading] = useState(true);
+const AnnouncementsList = ({ initialAnnouncements = null }) => {
+  const hasInitialData = Array.isArray(initialAnnouncements);
+  const [announcements, setAnnouncements] = useState(
+    hasInitialData ? initialAnnouncements : []
+  );
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState('');
-  const [isAdmin, setIsAdmin] = useState(false);
+  const { isAdmin } = useAuth();
   const [deletingId, setDeletingId] = useState(null);
-
-  useEffect(() => {
-    checkUser();
-    fetchAnnouncements();
-  }, []);
-
-  const checkUser = async () => {
-    try {
-      const response = await fetch('/api/auth/validate-token', {
-        credentials: 'include',
-      });
-
-      if (!response.ok) return;
-
-      const data = await response.json();
-      const user = data.user || data;
-
-      setIsAdmin(user?.role === 'admin');
-    } catch (err) {
-      console.error('User validation error:', err);
-    }
-  };
 
   const fetchAnnouncements = async () => {
     try {
       setLoading(true);
       setError('');
 
-      const response = await fetch('/api/announcement?limit=all', {
-        cache: 'no-store',
-      });
+      const response = await fetch('/api/announcement?limit=all');
 
       const data = await response.json();
 
@@ -89,6 +69,15 @@ const AnnouncementsList = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (hasInitialData) {
+      setAnnouncements(initialAnnouncements);
+      setLoading(false);
+      return;
+    }
+    fetchAnnouncements();
+  }, [hasInitialData, initialAnnouncements]);
 
   const handleDelete = async (id) => {
     const confirmed = window.confirm(
@@ -138,8 +127,32 @@ const AnnouncementsList = () => {
 
   if (loading) {
     return (
-      <section className="min-h-[50vh] flex items-center justify-center px-4">
-        <p className="text-gray-600 text-lg">Loading announcements...</p>
+      <section className="max-w-6xl mx-auto px-5 py-12">
+        <div className="text-center mb-12">
+          <div className="flex justify-center mb-4">
+            <div className="p-4 rounded-full bg-blue-100">
+              <Megaphone className="w-9 h-9 text-blue-900" />
+            </div>
+          </div>
+          <h1 className="text-3xl md:text-4xl font-bold text-gray-900">
+            Announcements
+          </h1>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="bg-white rounded-xl border border-gray-200 overflow-hidden"
+            >
+              <div className="w-full h-52 jl-shimmer" />
+              <div className="p-6 space-y-3">
+                <div className="h-5 w-24 jl-shimmer rounded-full" />
+                <div className="h-6 w-3/4 jl-shimmer rounded" />
+                <div className="h-4 w-full jl-shimmer rounded" />
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
     );
   }
@@ -150,7 +163,7 @@ const AnnouncementsList = () => {
         <p className="text-red-600 mb-4">{error}</p>
         <button
           onClick={fetchAnnouncements}
-          className="px-5 py-2 rounded-lg bg-blue-900 text-white hover:bg-blue-800"
+          className="jl-btn px-5 py-2 rounded-lg bg-blue-900 text-white hover:bg-blue-800"
         >
           Try Again
         </button>
@@ -189,7 +202,7 @@ const AnnouncementsList = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {announcements.map((announcement) => {
+          {announcements.map((announcement, index) => {
             const category =
               announcement.category || announcement.type || 'General';
 
@@ -201,16 +214,19 @@ const AnnouncementsList = () => {
             const id = announcement._id;
 
             return (
+              <ScrollReveal key={id} delayMs={(index % 2) * 60} className="h-full">
               <article
-                key={id}
-                className="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow overflow-hidden"
+                className="group jl-card h-full bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
               >
                 {announcement.imageUrl && (
                   <div className="w-full h-52 bg-gray-100 overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={announcement.imageUrl}
                       alt={announcement.title || 'Announcement'}
-                      className="w-full h-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                      className="jl-img-fade w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   </div>
                 )}
@@ -229,7 +245,7 @@ const AnnouncementsList = () => {
                         onClick={() => handleDelete(id)}
                         disabled={deletingId === id}
                         title="Delete announcement"
-                        className="p-2 rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        className="jl-btn p-2 rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-50"
                       >
                         <Trash2 size={18} />
                       </button>
@@ -303,6 +319,7 @@ const AnnouncementsList = () => {
                   )}
                 </div>
               </article>
+              </ScrollReveal>
             );
           })}
         </div>

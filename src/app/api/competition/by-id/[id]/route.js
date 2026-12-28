@@ -274,6 +274,8 @@ async function handleUpdate(request, { params }, { partial }) {
     Object.assign(existing, data);
     await existing.save();
     revalidatePath("/");
+    revalidatePath("/events");
+    revalidatePath("/competitions");
 
     await existing.populate([
       { path: "participants", select: "name email" },
@@ -354,6 +356,8 @@ export async function DELETE(request, { params }) {
     }
 
     revalidatePath("/");
+    revalidatePath("/events");
+    revalidatePath("/competitions");
 
     return NextResponse.json({
       success: true,

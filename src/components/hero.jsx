@@ -30,7 +30,7 @@ const Hero = () => {
               {/* Join JuriLingo Button */}
               <Link
                 href="/auth/register"
-                className="px-8 py-3 rounded-md font-bold text-lg shadow-sm hover:shadow-md hover:brightness-105 transition-all duration-200"
+                className="jl-btn px-8 py-3 rounded-md font-bold text-lg shadow-sm hover:shadow-md hover:brightness-105"
                 style={{ backgroundColor: colors.gold, color: colors.teal }}
               >
                 Join JuriLingo

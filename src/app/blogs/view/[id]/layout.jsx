@@ -1,13 +1,11 @@
 import { headers } from "next/headers";
-import mongoose from "mongoose";
-import dbConnect from "@/lib/db";
-import Blog from "@/models/Blog";
 import {
   buildCanonicalBlogUrl,
   extractFirstImageUrl,
   extractPlainTextSummary,
   resolveServerSiteOrigin,
 } from "@/lib/blogShare";
+import { getBlogDetailById } from "@/lib/blogServerData";
 
 const DEFAULT_TITLE = "JuriLingo";
 const DEFAULT_DESCRIPTION =
@@ -22,32 +20,18 @@ export async function generateMetadata({ params }) {
     origin: siteOrigin,
   });
 
-  if (
-    !id ||
-    !mongoose.Types.ObjectId.isValid(id) ||
-    !process.env.MONGODB_URI
-  ) {
-    return {
-      title: DEFAULT_TITLE,
-      description: DEFAULT_DESCRIPTION,
-      ...(canonicalUrl ? { alternates: { canonical: canonicalUrl } } : {}),
-    };
-  }
-
   try {
-    await dbConnect();
+    const result = await getBlogDetailById(id);
 
-    const blog = await Blog.findById(id)
-      .select("title author content publishDate")
-      .lean();
-
-    if (!blog) {
+    if (!result?.blog) {
       return {
         title: DEFAULT_TITLE,
         description: DEFAULT_DESCRIPTION,
+        ...(canonicalUrl ? { alternates: { canonical: canonicalUrl } } : {}),
       };
     }
 
+    const blog = result.blog;
     const blogTitle = String(blog.title || DEFAULT_TITLE).trim();
     const author = String(blog.author || "JuriLingo").trim();
     const description =
