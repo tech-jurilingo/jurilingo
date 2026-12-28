@@ -1,17 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/app/contexts/AuthContext';
 
 const Navbar = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { user, loading, isAdmin, clearAuth } = useAuth();
   const router = useRouter();
 
   const colors = {
@@ -25,36 +25,16 @@ const Navbar = () => {
     { name: 'Events', href: '/events' },
   ];
 
-  useEffect(() => {
-    const validateToken = async () => {
-      try {
-        const response = await fetch('/api/auth/validate-token');
-        if (response.ok) {
-          const data = await response.json();
-          setUser(data);
-        }
-      } catch (error) {
-        console.error('Token validation error:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    validateToken();
-  }, []);
-
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-      setUser(null);
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      clearAuth();
       router.push('/');
       router.refresh();
     } catch (error) {
       console.error('Logout error:', error);
     }
   };
-
-  const isAdmin = user?.role === 'admin';
 
   return (
     <nav
@@ -70,6 +50,8 @@ const Navbar = () => {
               src="/logonav.png"
               alt="JuriLingo Logo"
               fill
+              sizes="(max-width: 768px) 64px, 56px"
+              priority
               className="object-contain transform group-hover:scale-110 transition-transform duration-300"
             />
           </div>

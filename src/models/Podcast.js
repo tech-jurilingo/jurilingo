@@ -36,6 +36,9 @@ PodcastSchema.pre('validate', function () {
   }
 });
 
+// Additive index for latest podcasts queries
+PodcastSchema.index({ createdAt: -1 });
+
 const Podcast =
   mongoose.models.Podcast || mongoose.model('Podcast', PodcastSchema);
 

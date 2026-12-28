@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import Announcement from "@/models/Announcement";
 import { verifyToken } from "@/middlewares/auth";
@@ -46,6 +47,7 @@ export async function POST(request) {
       ...data,
       updatedAt: new Date(),
     });
+    revalidatePath("/");
 
     return NextResponse.json(
       {
@@ -96,14 +98,17 @@ export async function GET(request) {
 
     await dbConnect();
 
-    let query = Announcement.find(filter).sort({ createdAt: -1 });
+    let query = Announcement.find(filter).sort({
+      isFeatured: -1,
+      createdAt: -1,
+    });
 
     if (limitParam !== "all") {
       const limit = parseInt(limitParam, 10) || 10;
       query = query.limit(Math.min(Math.max(limit, 1), 100));
     }
 
-    const announcements = await query;
+    const announcements = await query.lean();
 
     return NextResponse.json(
       {
@@ -111,7 +116,13 @@ export async function GET(request) {
         announcements,
       },
       {
-        headers: { "Cache-Control": "no-store" },
+        // Strictly never cache admin responses publicly
+        headers: {
+          "Cache-Control":
+            scope === "admin"
+              ? "private, no-store"
+              : "public, s-maxage=60, stale-while-revalidate=300",
+        },
       }
     );
   } catch (error) {

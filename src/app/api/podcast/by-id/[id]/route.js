@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import Podcast from "@/models/Podcast";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
@@ -23,6 +24,8 @@ export async function GET(request, { params }) {
         { status: 404 }
       );
     }
+
+    revalidatePath("/");
 
     return NextResponse.json({
       success: true,
@@ -80,6 +83,8 @@ export async function DELETE(request, { params }) {
         { status: 404 }
       );
     }
+
+    revalidatePath("/");
 
     return NextResponse.json({
       success: true,

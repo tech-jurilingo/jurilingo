@@ -1,150 +1,158 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { PlayCircle } from 'lucide-react';
+import Link from 'next/link';
+import { PlayCircle, Mic2, ChevronRight } from 'lucide-react';
+import LiteYouTubeEmbed from '@/components/LiteYouTubeEmbed';
 
-const RecentPodcasts = () => {
+const RecentPodcasts = ({ initialPodcasts = null }) => {
   const colors = {
     teal: '#005F63',
     bgSection: '#F5F5F0',
   };
 
-  const [podcasts, setPodcasts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const hasInitialData = Array.isArray(initialPodcasts);
+  const [podcasts, setPodcasts] = useState(
+    hasInitialData ? initialPodcasts : []
+  );
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    if (hasInitialData) {
+      setPodcasts(initialPodcasts);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
     const fetchPodcasts = async () => {
       try {
-        const response = await fetch('/api/podcast');
+        const response = await fetch('/api/podcast?limit=3');
         const data = await response.json();
 
-        if (data.success) {
-          // Get the 2 most recent podcasts
-          setPodcasts(data.podcasts.slice(0, 2));
-        } else {
-          setError(data.message);
+        if (!cancelled) {
+          if (data.success) {
+            setPodcasts((data.podcasts || []).slice(0, 3));
+          } else {
+            setError(data.message || 'Failed to load podcasts');
+          }
         }
-      } catch (err) {
-        setError('Failed to load podcasts');
+      } catch {
+        if (!cancelled) setError('Failed to load podcasts');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchPodcasts();
-  }, []);
 
-  if (loading) {
-    return (
-      <section className="w-full py-16" style={{ backgroundColor: colors.bgSection }}>
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
-          <h2
-            className="text-3xl font-bold mb-10 text-center"
-            style={{ color: colors.teal }}
+    return () => {
+      cancelled = true;
+    };
+  }, [hasInitialData, initialPodcasts]);
+
+  const gridClass =
+    podcasts.length === 2
+      ? 'grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto'
+      : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8';
+
+  return (
+    <section
+      className="w-full py-16"
+      style={{ backgroundColor: colors.bgSection }}
+    >
+      <div className="max-w-7xl mx-auto px-4 md:px-8">
+        <div className="flex items-end justify-between gap-4 mb-10">
+          <div>
+            <div className="flex items-center gap-2 text-[#005F63] mb-2">
+              <Mic2 size={20} />
+              <span className="text-sm font-bold uppercase tracking-[0.18em]">
+                Podcasts &amp; Videos
+              </span>
+            </div>
+            <h2
+              className="text-2xl md:text-3xl font-bold font-serif"
+              style={{ color: colors.teal }}
+            >
+              Spotlight: Legal Voices
+            </h2>
+            <p className="text-gray-500 text-sm mt-1">
+              Conversations, interviews, and practical insights from legal experts.
+            </p>
+          </div>
+
+          <Link
+            href="/podcasts"
+            className="hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline shrink-0"
           >
-            Spotlight: Legal Voices
-          </h2>
+            View All Podcasts <ChevronRight size={17} />
+          </Link>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-            {[1, 2].map((i) => (
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-white rounded-xl overflow-hidden shadow-md animate-pulse"
+                className="bg-white rounded-xl overflow-hidden shadow-sm animate-pulse"
               >
-                <div className="aspect-video w-full bg-gray-300"></div>
+                <div className="aspect-video w-full bg-gray-300" />
                 <div className="p-5">
-                  <div className="h-6 bg-gray-200 rounded w-3/4 mb-2"></div>
-                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                  <div className="h-6 bg-gray-200 rounded w-3/4 mb-2" />
+                  <div className="h-4 bg-gray-200 rounded w-1/2" />
                 </div>
               </div>
             ))}
           </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (error) {
-    return (
-      <section className="w-full py-16" style={{ backgroundColor: colors.bgSection }}>
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
-          <h2
-            className="text-3xl font-bold mb-10 text-center"
-            style={{ color: colors.teal }}
-          >
-            Spotlight: Legal Voices
-          </h2>
+        ) : error ? (
           <p className="text-center text-red-600">{error}</p>
-        </div>
-      </section>
-    );
-  }
+        ) : podcasts.length === 0 ? (
+          <div className="rounded-xl bg-white border border-gray-200 p-10 text-center">
+            <p className="text-gray-600 text-sm">
+              No podcasts available at the moment.
+            </p>
+          </div>
+        ) : (
+          <div className={gridClass}>
+            {podcasts.map((pod) => (
+              <div
+                key={pod._id}
+                className="bg-white rounded-xl overflow-hidden shadow-md hover:shadow-lg transition-all flex flex-col"
+              >
+                {/* Lightweight click-to-play YouTube facade */}
+                <LiteYouTubeEmbed videoId={pod.youtubeId} title={pod.title} />
 
-  if (podcasts.length === 0) {
-    return (
-      <section className="w-full py-16" style={{ backgroundColor: colors.bgSection }}>
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
-          <h2
-            className="text-3xl font-bold mb-10 text-center"
-            style={{ color: colors.teal }}
+                {/* Content */}
+                <div className="p-5 grow flex flex-col">
+                  <h3 className="text-lg font-bold text-gray-800 mb-3 line-clamp-2">
+                    {pod.title}
+                  </h3>
+                  {pod.youtubeUrl && (
+                    <a
+                      href={pod.youtubeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center text-sm text-[#005F63] font-medium hover:underline mt-auto"
+                    >
+                      <PlayCircle size={16} className="mr-1.5" />
+                      Watch on YouTube
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-6 sm:hidden">
+          <Link
+            href="/podcasts"
+            className="inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm"
           >
-            Spotlight: Legal Voices
-          </h2>
-          <p className="text-center text-gray-600">
-            No podcasts available at the moment.
-          </p>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="w-full py-16" style={{ backgroundColor: colors.bgSection }}>
-      <div className="max-w-7xl mx-auto px-4 md:px-8">
-        <h2
-          className="text-3xl font-bold mb-10 text-center"
-          style={{ color: colors.teal }}
-        >
-          Spotlight: Legal Voices
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-          {podcasts.map((pod) => (
-            <div
-              key={pod._id}
-              className="bg-white rounded-xl overflow-hidden shadow-md hover:shadow-lg transition-all"
-            >
-              {/* Video Container */}
-              <div className="aspect-video w-full bg-black">
-                <iframe
-                  width="100%"
-                  height="100%"
-                  src={`https://www.youtube.com/embed/${pod.youtubeId}`}
-                  title={pod.title}
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                ></iframe>
-              </div>
-
-              {/* Content */}
-              <div className="p-5">
-                <h3 className="text-lg font-bold text-gray-800 mb-2 line-clamp-2">
-                  {pod.title}
-                </h3>
-                <a
-                  href={pod.youtubeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center text-sm text-[#005F63] font-medium hover:underline"
-                >
-                  <PlayCircle size={16} className="mr-1" />
-                  Watch on YouTube
-                </a>
-              </div>
-            </div>
-          ))}
+            View All Podcasts <ChevronRight size={17} />
+          </Link>
         </div>
       </div>
     </section>

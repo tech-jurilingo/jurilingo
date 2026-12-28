@@ -1,6 +1,5 @@
-'use client';
-
 import React from 'react';
+import Image from 'next/image';
 import { GraduationCap, Lightbulb } from 'lucide-react';
 
 const AboutFounder = () => {
@@ -13,11 +12,14 @@ const AboutFounder = () => {
           
           {/* Left Column: Image/Profile Area */}
           <div className="w-full md:w-1/3 bg-[#005F63] p-10 flex flex-col items-center text-center justify-center text-white">
-            <div className="w-40 h-40 rounded-full bg-white/20 flex items-center justify-center mb-6 border-4 border-[#E3B65B] overflow-hidden">
-              <img
+            <div className="relative w-40 h-40 rounded-full bg-white/20 flex items-center justify-center mb-6 border-4 border-[#E3B65B] overflow-hidden">
+              <Image
                 src="/founder.jpeg"
-                alt="Founder"
-                className="w-full h-full object-cover rounded-full"
+                alt="Ananya Konur — Founder, JuriLingo"
+                fill
+                sizes="160px"
+                priority
+                className="object-cover rounded-full"
               />
             </div>
 

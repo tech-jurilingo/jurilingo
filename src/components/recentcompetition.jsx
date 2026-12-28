@@ -1,180 +1,242 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Calendar, IndianRupee } from 'lucide-react';
+import { Calendar, IndianRupee, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import { formatEventDate } from '@/lib/eventUtils';
+import { resolveEventIsPaid } from '@/lib/paymentUtils';
 
-const RecentCompetitions = () => {
+const RecentCompetitions = ({ initialEvents = null }) => {
   const colors = {
     teal: '#005F63',
   };
 
-  const [competitions, setCompetitions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const hasInitialData = Array.isArray(initialEvents);
+  const [competitions, setCompetitions] = useState(
+    hasInitialData ? initialEvents : []
+  );
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    if (hasInitialData) {
+      setCompetitions(initialEvents);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
     const fetchCompetitions = async () => {
       try {
-        const response = await fetch('/api/competition/active');
+        const response = await fetch('/api/competition/active?limit=3');
         const data = await response.json();
 
-        if (data.success) {
-          // Get top 3 competitions
-          setCompetitions(data.competitions.slice(0, 3));
-        } else {
-          setError(data.message);
+        if (!cancelled) {
+          if (data.success) {
+            setCompetitions((data.competitions || []).slice(0, 3));
+          } else {
+            setError(data.message || 'Failed to load events');
+          }
         }
       } catch (err) {
         console.error('Error fetching events:', err);
-        setError('Failed to load events');
+        if (!cancelled) setError('Failed to load events');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchCompetitions();
-  }, []);
 
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-IN', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [hasInitialData, initialEvents]);
 
-  if (loading) {
-    return (
-      <section className="w-full py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
-          <h2
-            className="text-3xl font-bold mb-10 text-center"
-            style={{ color: colors.teal }}
+  return (
+    <section className="w-full py-14 bg-[#F5F5F0]">
+      <div className="max-w-7xl mx-auto px-4 md:px-8">
+        <div className="flex items-end justify-between gap-4 mb-10">
+          <div>
+            <div className="flex items-center gap-2 text-[#005F63] mb-2">
+              <Calendar size={20} />
+              <span className="text-sm font-bold uppercase tracking-[0.18em]">
+                Participate &amp; Grow
+              </span>
+            </div>
+            <h2
+              className="text-2xl md:text-3xl font-bold font-serif"
+              style={{ color: colors.teal }}
+            >
+              Upcoming Events
+            </h2>
+            <p className="text-gray-500 text-sm mt-1">
+              Register for active workshops, moot courts, webinars, and legal events.
+            </p>
+          </div>
+
+          <Link
+            href="/events"
+            className="hidden sm:inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline shrink-0"
           >
-            Upcoming Events
-          </h2>
+            View All Events <ChevronRight size={17} />
+          </Link>
+        </div>
+
+        {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-gray-50 rounded-xl p-6 shadow-md border border-gray-100 animate-pulse"
+                className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 animate-pulse h-64"
               >
-                <div className="h-6 bg-gray-200 rounded w-3/4 mb-4"></div>
-                <div className="h-4 bg-gray-200 rounded w-full mb-2"></div>
-                <div className="h-4 bg-gray-200 rounded w-2/3"></div>
+                <div className="h-5 bg-gray-200 rounded w-1/3 mb-4" />
+                <div className="h-6 bg-gray-200 rounded w-3/4 mb-4" />
+                <div className="h-4 bg-gray-200 rounded w-full mb-2" />
+                <div className="h-4 bg-gray-200 rounded w-2/3" />
               </div>
             ))}
           </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (error) {
-    return (
-      <section className="w-full py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
-          <h2
-            className="text-3xl font-bold mb-10 text-center"
-            style={{ color: colors.teal }}
-          >
-            Upcoming Events
-          </h2>
-          <p className="text-center text-red-600">{error}</p>
-        </div>
-      </section>
-    );
-  }
-
-  if (competitions.length === 0) {
-    return (
-      <section className="w-full py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
-          <h2
-            className="text-3xl font-bold mb-10 text-center"
-            style={{ color: colors.teal }}
-          >
-            Upcoming Events
-          </h2>
-          <p className="text-center text-gray-600">
-            No events available at the moment.
-          </p>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="w-full py-16 bg-white">
-      <div className="max-w-7xl mx-auto px-4 md:px-8">
-        <h2
-          className="text-3xl font-bold mb-10 text-center"
-          style={{ color: colors.teal }}
-        >
-          Upcoming Events
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {competitions.map((comp) => (
-            <div
-              key={comp._id}
-              className="bg-gray-50 rounded-xl p-6 shadow-md hover:shadow-lg transition-all border border-gray-100 flex flex-col"
+        ) : error ? (
+          <p className="text-center text-red-600 py-8">{error}</p>
+        ) : competitions.length === 0 ? (
+          <div className="rounded-xl bg-white border border-gray-200 p-10 text-center">
+            <p className="text-gray-600 text-sm mb-3">
+              No upcoming events scheduled right now. Check back soon or explore past events.
+            </p>
+            <Link
+              href="/events"
+              className="inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm hover:underline"
             >
-              <div className="mb-4">
-                <span className="inline-block px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full bg-[#E3B65B]/20 text-[#005F63] mb-3">
-                  Open for Registration
-                </span>
-                <h3 className="text-xl font-bold leading-tight mb-2 text-gray-800">
-                  {comp.title}
-                </h3>
-              </div>
+              Browse Events <ChevronRight size={16} />
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {competitions.map((comp) => {
+              const isPaid = resolveEventIsPaid(comp);
+              const startText = formatEventDate(comp.startDate, { month: 'short' });
+              const endText = formatEventDate(comp.endDate, { month: 'short' });
+              const regStartText = formatEventDate(comp.registrationStartDate, {
+                month: 'short',
+              });
+              const regEndText = formatEventDate(comp.registrationEndDate, {
+                month: 'short',
+              });
 
-              <div className="space-y-3 mb-6 grow">
-                <div className="flex items-start text-gray-600 text-sm">
-                  <Calendar size={16} className="mr-2 mt-0.5 text-[#E3B65B] shrink-0" />
-                  <div>
-                    <div className="font-medium">Event Dates:</div>
-                    <div>
-                      {formatDate(comp.startDate)} to {formatDate(comp.endDate)}
+              return (
+                <article
+                  key={comp._id}
+                  className="bg-white rounded-xl p-6 shadow-sm hover:shadow-lg transition-all border border-gray-100 flex flex-col"
+                >
+                  <div className="mb-4">
+                    <div className="flex flex-wrap items-center gap-2 mb-3">
+                      <span
+                        className={`inline-block px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full ${
+                          comp.registrationOpen !== false
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-gray-200 text-gray-600'
+                        }`}
+                      >
+                        {comp.registrationOpen !== false
+                          ? 'Registration Open'
+                          : 'Registration Closed'}
+                      </span>
+
+                      <span className="inline-block px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full bg-[#E3B65B]/20 text-[#005F63]">
+                        {isPaid ? `₹${comp.registrationFee}` : 'Free'}
+                      </span>
                     </div>
+
+                    <h3 className="text-xl font-bold font-serif leading-snug mb-2 text-[#002B36] line-clamp-2">
+                      <Link
+                        href={`/events/by-id/${comp._id}`}
+                        className="hover:text-[#005F63] transition-colors"
+                      >
+                        {comp.title}
+                      </Link>
+                    </h3>
                   </div>
-                </div>
-                
-                {comp.registrationStartDate && comp.registrationEndDate && (
-                  <div className="flex items-start text-gray-600 text-sm">
-                    <Calendar size={16} className="mr-2 mt-0.5 text-[#E3B65B] shrink-0" />
-                    <div>
-                      <div className="font-medium">Registration:</div>
-                      <div>
-                        {formatDate(comp.registrationStartDate)} to{' '}
-                        {formatDate(comp.registrationEndDate)}
+
+                  {comp.excerpt && (
+                    <p className="text-gray-600 text-sm leading-relaxed line-clamp-2 mb-4">
+                      {comp.excerpt}
+                    </p>
+                  )}
+
+                  <div className="space-y-2.5 mb-6 grow text-sm text-gray-600">
+                    {(startText || endText) && (
+                      <div className="flex items-start">
+                        <Calendar
+                          size={15}
+                          className="mr-2 mt-0.5 text-[#E3B65B] shrink-0"
+                        />
+                        <div>
+                          <span className="font-medium text-gray-800">
+                            Event Dates:{' '}
+                          </span>
+                          {startText && endText
+                            ? `${startText} – ${endText}`
+                            : startText || endText}
+                        </div>
                       </div>
+                    )}
+
+                    {(regStartText || regEndText) && (
+                      <div className="flex items-start">
+                        <Calendar
+                          size={15}
+                          className="mr-2 mt-0.5 text-[#E3B65B] shrink-0"
+                        />
+                        <div>
+                          <span className="font-medium text-gray-800">
+                            Registration:{' '}
+                          </span>
+                          {regStartText && regEndText
+                            ? `${regStartText} – ${regEndText}`
+                            : regStartText || regEndText}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center">
+                      <IndianRupee
+                        size={15}
+                        className="mr-1.5 text-[#E3B65B] shrink-0"
+                      />
+                      <span className="font-medium">
+                        {isPaid ? `Fee: ₹${comp.registrationFee}` : 'Free Registration'}
+                      </span>
                     </div>
                   </div>
-                )}
 
-                <div className="flex items-center text-gray-600 text-sm">
-                  <IndianRupee size={16} className="mr-1 text-[#E3B65B]" />
-                  <span className="font-medium">Fee: ₹{comp.registrationFee ?? 0}</span>
-                </div>
-              </div>
+                  <Link
+                    href={`/events/by-id/${comp._id}`}
+                    className="w-full py-2.5 rounded-md font-bold text-white text-sm transition-colors hover:brightness-110 text-center block mt-auto"
+                    style={{ backgroundColor: colors.teal }}
+                  >
+                    {comp.registrationOpen !== false
+                      ? 'View & Register'
+                      : 'View Details'}
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        )}
 
-              <Link
-                href={`/events/by-id/${comp._id}`}
-                className="w-full py-2 rounded font-bold text-white transition-colors hover:brightness-110 text-center block"
-                style={{ backgroundColor: colors.teal }}
-              >
-                View Details
-              </Link>
-            </div>
-          ))}
+        <div className="mt-6 sm:hidden">
+          <Link
+            href="/events"
+            className="inline-flex items-center gap-1 text-[#005F63] font-semibold text-sm"
+          >
+            View All Events <ChevronRight size={17} />
+          </Link>
         </div>
       </div>
     </section>
   );
 };
-
-
 
 export default RecentCompetitions;

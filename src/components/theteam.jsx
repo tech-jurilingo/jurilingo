@@ -113,6 +113,8 @@ const TheTeam = () => {
                   <img
                     src={member.imagePath}
                     alt={member.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                     onError={(e) => {
                       e.currentTarget.onerror = null;

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import Competition from "@/models/Competition";
 import { verifyToken } from "@/middlewares/auth";
@@ -42,6 +43,7 @@ export async function POST(request) {
       status: data.status || "active",
       participants: [],
     });
+    revalidatePath("/");
 
     return NextResponse.json(
       {

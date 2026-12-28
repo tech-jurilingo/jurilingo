@@ -1,34 +1,16 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
 import Link from "next/link";
+import { useAuth } from "@/app/contexts/AuthContext";
 
 const Hero = () => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { user, loading } = useAuth();
 
   const colors = {
     teal: "#005F63",
     gold: "#E3B65B",
   };
-
-  useEffect(() => {
-    const validateToken = async () => {
-      try {
-        const response = await fetch('/api/auth/validate-token');
-        if (response.ok) {
-          const data = await response.json();
-          setUser(data);
-        }
-      } catch (error) {
-        console.error('Token validation error:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    validateToken();
-  }, []);
 
   return (
     <section className="w-full" style={{ backgroundColor: colors.teal }}>

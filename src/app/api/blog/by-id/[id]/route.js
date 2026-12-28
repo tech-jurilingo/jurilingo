@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
 import mongoose from "mongoose";
@@ -92,6 +93,8 @@ export async function DELETE(request, { params }) {
         { status: 404 }
       );
     }
+
+    revalidatePath("/");
 
     return NextResponse.json({
       success: true,

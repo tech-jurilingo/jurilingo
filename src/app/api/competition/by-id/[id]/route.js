@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import Competition from "@/models/Competition";
 import PaymentSubmission from "@/models/PaymentSubmission";
@@ -272,6 +273,7 @@ async function handleUpdate(request, { params }, { partial }) {
     // Apply only validated event fields; preserve participants, waitlist, createdAt, etc.
     Object.assign(existing, data);
     await existing.save();
+    revalidatePath("/");
 
     await existing.populate([
       { path: "participants", select: "name email" },
@@ -350,6 +352,8 @@ export async function DELETE(request, { params }) {
         { status: 404 }
       );
     }
+
+    revalidatePath("/");
 
     return NextResponse.json({
       success: true,

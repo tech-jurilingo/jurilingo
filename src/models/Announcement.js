@@ -86,5 +86,8 @@ const AnnouncementSchema = new mongoose.Schema({
   },
 });
 
+// Additive index for public featured/latest announcement queries
+AnnouncementSchema.index({ status: 1, isFeatured: -1, createdAt: -1 });
+
 export default mongoose.models.Announcement ||
   mongoose.model("Announcement", AnnouncementSchema);

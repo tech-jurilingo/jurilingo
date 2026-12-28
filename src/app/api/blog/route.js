@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
 import { verifyToken } from "@/middlewares/auth";
@@ -47,6 +48,7 @@ export async function POST(request) {
     }
 
     const blog = await Blog.create(blogData);
+    revalidatePath("/");
 
     return NextResponse.json(
       {

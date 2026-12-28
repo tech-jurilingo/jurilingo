@@ -66,6 +66,9 @@ const BlogSchema = new mongoose.Schema({
   },
 });
 
+// Additive index for homepage and blog listing queries
+BlogSchema.index({ publishDate: -1 });
+
 // Prevent model recompilation in Next.js
 const Blog =
   mongoose.models.Blog ||

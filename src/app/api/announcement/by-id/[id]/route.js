@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import dbConnect from "@/lib/db";
 import Announcement from "@/models/Announcement";
@@ -117,6 +118,7 @@ async function updateAnnouncement(request, { params }) {
     const currentUrls = new Set(collectStoredUrls(existing));
     const detached = previousUrls.filter((url) => !currentUrls.has(url));
     await removeUnreferencedFiles(detached);
+    revalidatePath("/");
 
     return NextResponse.json({
       success: true,
@@ -164,6 +166,7 @@ export async function DELETE(request, { params }) {
 
     // Remove stored banner/attachments unless another record still uses them.
     await removeUnreferencedFiles(collectStoredUrls(deletedAnnouncement));
+    revalidatePath("/");
 
     return NextResponse.json({
       success: true,

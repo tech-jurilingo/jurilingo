@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import { Scale, Award, Users } from "lucide-react";
 import Link from "next/link";

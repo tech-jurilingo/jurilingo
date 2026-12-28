@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from "@/lib/db";
 import Podcast from "@/models/Podcast";
 import { verifyToken } from "@/middlewares/auth";
@@ -36,6 +37,7 @@ export async function POST(request) {
     await dbConnect();
 
     const podcast = await Podcast.create({ title, youtubeUrl });
+    revalidatePath("/");
 
     return NextResponse.json(
       {
@@ -72,14 +74,34 @@ export async function POST(request) {
 // GET /api/podcast
 export async function GET(request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const limitParam = searchParams.get("limit");
+    const parsedLimit = limitParam ? parseInt(limitParam, 10) : null;
+    const limit =
+      parsedLimit && Number.isFinite(parsedLimit)
+        ? Math.min(Math.max(parsedLimit, 1), 100)
+        : null;
+
     await dbConnect();
 
-    const podcasts = await Podcast.find().sort({ createdAt: -1 });
+    let query = Podcast.find().sort({ createdAt: -1 });
+    if (limit) {
+      query = query.limit(limit);
+    }
 
-    return NextResponse.json({
-      success: true,
-      podcasts,
-    });
+    const podcasts = await query.lean();
+
+    return NextResponse.json(
+      {
+        success: true,
+        podcasts,
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        },
+      }
+    );
   } catch (error) {
     console.error("Error fetching podcasts:", error);
     return NextResponse.json(

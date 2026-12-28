@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import { Youtube, Trash2 } from "lucide-react";
+import LiteYouTubeEmbed from "@/components/LiteYouTubeEmbed";
+import { useAuth } from "@/app/contexts/AuthContext";
 
 const PodcastsList = () => {
   const [podcasts, setPodcasts] = useState([]);
-  const [user, setUser] = useState(null);
+  const { isAdmin } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
@@ -16,13 +18,6 @@ const PodcastsList = () => {
       try {
         setLoading(true);
         setError("");
-
-        // Validate user token
-        const userResponse = await fetch('/api/auth/validate-token');
-        if (userResponse.ok) {
-          const userData = await userResponse.json();
-          setUser(userData);
-        }
 
         // Fetch podcasts
         const res = await fetch("/api/podcast", { method: "GET" });
@@ -86,8 +81,6 @@ const PodcastsList = () => {
     return `${dd}-${mm}-${yyyy}`;
   };
 
-  const isAdmin = user?.role === 'admin';
-
   return (
     <div
       className="grow w-full py-12 px-4 md:px-8"
@@ -130,19 +123,10 @@ const PodcastsList = () => {
                   key={podcast._id}
                   className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all overflow-hidden flex flex-col border border-gray-100"
                 >
-                  {/* Video Player Area */}
+                  {/* Video Player Area (Lightweight Click-to-Play Facade) */}
                   <div className="aspect-video w-full bg-black relative group">
                     {videoId ? (
-                      <iframe
-                        width="100%"
-                        height="100%"
-                        src={`https://www.youtube.com/embed/${videoId}`}
-                        title={podcast.title}
-                        frameBorder="0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        className="absolute inset-0 w-full h-full"
-                      ></iframe>
+                      <LiteYouTubeEmbed videoId={videoId} title={podcast.title} />
                     ) : (
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-400">
                         <Youtube size={40} className="mb-2 opacity-40" />

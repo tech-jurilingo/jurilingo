@@ -1,43 +1,84 @@
 "use client";
 
-import React, { useContext } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import React, { useCallback, useContext, useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { usePathname } from "next/navigation";
 
 const AuthContext = React.createContext(null);
 
 export function AuthProvider({ children }) {
-  const { data, isError } = useQuery({
+  const queryClient = useQueryClient();
+  const pathname = usePathname();
+  const previousPathnameRef = useRef(pathname);
+
+  const { data, isPending } = useQuery({
     queryKey: ["validateToken"],
     queryFn: async () => {
       const res = await fetch("/api/auth/validate-token", {
         credentials: "include",
+        cache: "no-store",
       });
 
-      if (!res.ok) throw new Error("Not authenticated");
+      if (!res.ok) return null;
       return res.json();
     },
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
     retry: 0,
   });
 
-  const showToast = ({ message, type }) => {
-    if (type === "SUCCESS") toast.success(message);
-    else toast.error(message);
-  };
+  // Automatically re-sync auth state after returning from login or OTP registration
+  useEffect(() => {
+    const prev = previousPathnameRef.current;
+    previousPathnameRef.current = pathname;
 
-  const role = data?.role || null;
-  const userId = data?.userId || null;
+    if (prev && prev.startsWith("/auth/") && !pathname?.startsWith("/auth/")) {
+      queryClient.invalidateQueries({ queryKey: ["validateToken"] });
+    }
+  }, [pathname, queryClient]);
 
-  const isLoggedIn = !isError && !!userId;
+  const refreshAuth = useCallback(() => {
+    return queryClient.invalidateQueries({ queryKey: ["validateToken"] });
+  }, [queryClient]);
+
+  const clearAuth = useCallback(() => {
+    queryClient.setQueryData(["validateToken"], null);
+  }, [queryClient]);
+
+  const showToast = useCallback(async ({ message, type }) => {
+    if (typeof window === "undefined" || !message) return;
+    try {
+      const { toast } = await import("react-toastify");
+      if (type === "SUCCESS") toast.success(message);
+      else toast.error(message);
+    } catch {
+      // Fallback safely if toast container is not mounted
+    }
+  }, []);
+
+  const user = data || null;
+  const role = user?.role || null;
+  const userId = user?.userId || null;
+
+  const isLoggedIn = Boolean(userId);
   const isAdmin = role === "admin";
   const isCompetitor = role === "competitor";
 
   return (
     <AuthContext.Provider
-      value={{ isLoggedIn, isAdmin, isCompetitor, role, userId, showToast }}
+      value={{
+        user,
+        loading: isPending,
+        isLoggedIn,
+        isAdmin,
+        isCompetitor,
+        role,
+        userId,
+        refreshAuth,
+        clearAuth,
+        showToast,
+      }}
     >
-      <ToastContainer position="top-right" autoClose={3000} />
       {children}
     </AuthContext.Provider>
   );

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -11,62 +10,63 @@ import {
   ChevronLeft,
   ChevronRight,
   Trash2,
-  ArrowUpRight
+  ArrowUpRight,
 } from 'lucide-react';
+import { useAuth } from '@/app/contexts/AuthContext';
 
-const AnnouncementsSection = () => {
-  const [announcements, setAnnouncements] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState(null);
+const AnnouncementsSection = ({ initialAnnouncements = null }) => {
+  const hasInitialData = Array.isArray(initialAnnouncements);
+  const [announcements, setAnnouncements] = useState(
+    hasInitialData ? initialAnnouncements : []
+  );
+  const [loading, setLoading] = useState(!hasInitialData);
   const [currentIndex, setCurrentIndex] = useState(0);
-
-  const colors = {
-    teal: '#005F63',
-    gold: '#E3B65B',
-  };
+  const [isPaused, setIsPaused] = useState(false);
+  const { isAdmin } = useAuth();
 
   useEffect(() => {
+    if (hasInitialData) {
+      setAnnouncements(initialAnnouncements);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
     const fetchData = async () => {
       try {
-        const [userRes, announcementRes] = await Promise.all([
-          fetch('/api/auth/validate-token'),
-          fetch('/api/announcement')
-        ]);
-
-        if (userRes.ok) {
-          const userData = await userRes.json();
-          setUser(userData);
-        }
-
-        if (announcementRes.ok) {
+        const announcementRes = await fetch('/api/announcement');
+        if (announcementRes.ok && !cancelled) {
           const data = await announcementRes.json();
-
           const sorted = (data.announcements || []).sort(
             (a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured))
           );
-
           setAnnouncements(sorted);
         }
       } catch (err) {
-        console.error('Error fetching homepage data:', err);
+        console.error('Error fetching homepage announcements:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchData();
-  }, []);
 
-  // Automatically move to the next announcement.
+    return () => {
+      cancelled = true;
+    };
+  }, [hasInitialData, initialAnnouncements]);
+
+  // Automatically move to the next announcement unless hovered/focused
   useEffect(() => {
-    if (announcements.length <= 1) return;
+    if (announcements.length <= 1 || isPaused) return;
 
     const timer = setInterval(() => {
       setCurrentIndex((previous) => (previous + 1) % announcements.length);
     }, 5000);
 
     return () => clearInterval(timer);
-  }, [announcements.length]);
+  }, [announcements.length, isPaused]);
 
   const activeAnnouncement =
     announcements.length > 0
@@ -80,9 +80,7 @@ const AnnouncementsSection = () => {
   };
 
   const goToNext = () => {
-    setCurrentIndex((previous) =>
-      (previous + 1) % announcements.length
-    );
+    setCurrentIndex((previous) => (previous + 1) % announcements.length);
   };
 
   const handleDelete = async (e, id) => {
@@ -95,7 +93,8 @@ const AnnouncementsSection = () => {
 
     try {
       const res = await fetch(`/api/announcement/by-id/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        credentials: 'include',
       });
 
       if (res.ok) {
@@ -119,13 +118,12 @@ const AnnouncementsSection = () => {
       case 'Podcast':
         return <Mic2 size={15} />;
       case 'Competition':
+      case 'Event':
         return <Trophy size={15} />;
       default:
         return <Megaphone size={15} />;
     }
   };
-
-  const isAdmin = user?.role === 'admin';
 
   const renderAction = (item) => {
     const href = item.linkUrl || '/announcements';
@@ -144,16 +142,13 @@ const AnnouncementsSection = () => {
         {content}
       </a>
     ) : (
-      <Link href={href}>
-        {content}
-      </Link>
+      <Link href={href}>{content}</Link>
     );
   };
 
   return (
     <section className="w-full py-12 md:py-16 px-4 bg-[#F5F5F0]">
       <div className="max-w-7xl mx-auto">
-
         {/* Section heading */}
         <div className="flex items-center justify-between mb-7">
           <div>
@@ -183,7 +178,7 @@ const AnnouncementsSection = () => {
 
         {/* Loading state */}
         {loading ? (
-          <div className="w-full h-[350px] md:h-[430px] rounded-2xl bg-gray-200 animate-pulse" />
+          <div className="w-full h-[390px] md:h-[440px] rounded-2xl bg-gray-200 animate-pulse" />
         ) : announcements.length === 0 ? (
           <div className="rounded-2xl bg-white border border-gray-200 p-12 text-center">
             <Megaphone size={35} className="mx-auto text-[#005F63] mb-3" />
@@ -197,16 +192,23 @@ const AnnouncementsSection = () => {
         ) : (
           <>
             {/* Featured announcement carousel */}
-            <div className="relative overflow-hidden rounded-2xl bg-[#003F42] shadow-xl min-h-[390px] md:min-h-[440px]">
-
-              {/* Background image */}
+            <div
+              onMouseEnter={() => setIsPaused(true)}
+              onMouseLeave={() => setIsPaused(false)}
+              onFocus={() => setIsPaused(true)}
+              onBlur={() => setIsPaused(false)}
+              className="relative overflow-hidden rounded-2xl bg-[#003F42] shadow-xl min-h-[390px] md:min-h-[440px]"
+            >
+              {/* Prioritized LCP background image */}
               {activeAnnouncement?.imageUrl && (
-                <div
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
                   key={activeAnnouncement._id}
-                  className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-                  style={{
-                    backgroundImage: `url("${activeAnnouncement.imageUrl}")`
-                  }}
+                  src={activeAnnouncement.imageUrl}
+                  alt={activeAnnouncement.title || 'Announcement banner'}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500"
                 />
               )}
 
@@ -246,6 +248,7 @@ const AnnouncementsSection = () => {
 
                   {isAdmin && (
                     <button
+                      type="button"
                       onClick={(e) => handleDelete(e, activeAnnouncement._id)}
                       className="inline-flex items-center gap-2 text-white/80 hover:text-red-300 text-sm transition-colors"
                     >
@@ -260,6 +263,7 @@ const AnnouncementsSection = () => {
               {announcements.length > 1 && (
                 <>
                   <button
+                    type="button"
                     onClick={goToPrevious}
                     aria-label="Previous announcement"
                     className="absolute z-20 left-3 md:left-5 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/70 text-white p-2 md:p-3 rounded-full transition-all"
@@ -268,6 +272,7 @@ const AnnouncementsSection = () => {
                   </button>
 
                   <button
+                    type="button"
                     onClick={goToNext}
                     aria-label="Next announcement"
                     className="absolute z-20 right-3 md:right-5 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/70 text-white p-2 md:p-3 rounded-full transition-all"
@@ -282,6 +287,7 @@ const AnnouncementsSection = () => {
                 <div className="absolute bottom-5 right-7 md:right-12 z-20 flex items-center gap-2">
                   {announcements.map((item, index) => (
                     <button
+                      type="button"
                       key={item._id}
                       onClick={() => setCurrentIndex(index)}
                       aria-label={`Go to announcement ${index + 1}`}
@@ -311,6 +317,7 @@ const AnnouncementsSection = () => {
                 <div className="flex gap-4 overflow-x-auto pb-3">
                   {announcements.map((item, index) => (
                     <button
+                      type="button"
                       key={item._id}
                       onClick={() => setCurrentIndex(index)}
                       className={`relative shrink-0 w-52 md:w-64 text-left rounded-xl overflow-hidden border-2 transition-all ${
@@ -319,15 +326,17 @@ const AnnouncementsSection = () => {
                           : 'border-transparent hover:border-gray-300'
                       }`}
                     >
-                      <div
-                        className="h-24 md:h-28 bg-[#005F63] bg-cover bg-center"
-                        style={
-                          item.imageUrl
-                            ? { backgroundImage: `url("${item.imageUrl}")` }
-                            : {}
-                        }
-                      >
-                        {!item.imageUrl && (
+                      <div className="relative h-24 md:h-28 bg-[#005F63]">
+                        {item.imageUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={item.imageUrl}
+                            alt={item.title || 'Announcement thumbnail'}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
                           <div className="h-full flex items-center justify-center text-white/80">
                             {getIcon(item.type)}
                           </div>
