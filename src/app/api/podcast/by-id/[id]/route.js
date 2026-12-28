@@ -9,6 +9,7 @@ import {
   extractYouTubeId,
   parsePodcastPublishDate,
   parseSpotifyPodcastUrl,
+  sanitizePodcastDescription,
   toPodcastDateInputValue,
   validatePodcastCategory,
 } from "@/lib/podcastUtils";
@@ -136,6 +137,18 @@ async function handleUpdate(request, { params }, { partial }) {
         );
       }
       existing.category = checkedCategory.category;
+    }
+
+    // Preserve existing description unless explicitly provided (empty string intentionally clears it)
+    if (has("description")) {
+      const checkedDescription = sanitizePodcastDescription(body.description);
+      if (checkedDescription.error) {
+        return NextResponse.json(
+          { success: false, message: checkedDescription.error },
+          { status: 400 }
+        );
+      }
+      existing.description = checkedDescription.description;
     }
 
     // Resolve next YouTube URL (preserve existing if omitted)

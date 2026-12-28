@@ -5,12 +5,14 @@ import Podcast from "@/models/Podcast";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
 import {
+  buildPodcastExcerpt,
   buildPodcastSortPipeline,
   extractYouTubeId,
   getTodayUtcDate,
   normalizePodcastSort,
   parsePodcastPublishDate,
   parseSpotifyPodcastUrl,
+  sanitizePodcastDescription,
   sanitizePodcastSearchQuery,
   validatePodcastCategory,
 } from "@/lib/podcastUtils";
@@ -102,6 +104,17 @@ export async function POST(request) {
       );
     }
 
+    const checkedDescription = sanitizePodcastDescription(body.description);
+    if (checkedDescription.error) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: checkedDescription.error,
+        },
+        { status: 400 }
+      );
+    }
+
     const parsedDate = parsePodcastPublishDate(body.publishDate);
     if (parsedDate.error) {
       return NextResponse.json(
@@ -120,6 +133,7 @@ export async function POST(request) {
     const podcast = await Podcast.create({
       title,
       category: checkedCategory.category,
+      description: checkedDescription.description,
       youtubeUrl,
       youtubeId,
       spotifyUrl: parsedSpotify.spotifyUrl,
@@ -191,14 +205,26 @@ export async function GET(request) {
 
     await dbConnect();
 
-    const podcasts = await Podcast.aggregate(
+    const rawPodcasts = await Podcast.aggregate(
       buildPodcastSortPipeline({
         category: checkedCategory.category,
         q,
         sort,
         limit,
+        includeDescription: true,
       })
     );
+
+    // Return compact plain-text excerpt on listing responses (never send full rich-text HTML)
+    const podcasts = rawPodcasts.map((pod) => {
+      const excerpt = buildPodcastExcerpt(pod.description || "");
+      const { description: _omitted, ...rest } = pod;
+      void _omitted;
+      return {
+        ...rest,
+        excerpt,
+      };
+    });
 
     return NextResponse.json(
       {

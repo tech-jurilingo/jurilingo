@@ -23,6 +23,7 @@ import {
   MAX_PODCAST_SEARCH_LENGTH,
   PODCAST_CATEGORIES,
   PODCAST_SORT_OPTIONS,
+  buildPodcastExcerpt,
   extractYouTubeId,
   filterAndSortPodcasts,
   formatPodcastDate,
@@ -162,6 +163,10 @@ const PodcastsList = ({ initialPodcasts = null }) => {
     const spotify = resolvePodcastSpotifyData(podcast);
     const hasYoutube = Boolean(videoId);
     const hasSpotify = Boolean(spotify.spotifyId);
+    const excerpt =
+      typeof podcast.excerpt === "string" && podcast.excerpt.trim()
+        ? podcast.excerpt.trim()
+        : buildPodcastExcerpt(podcast.description || "");
 
     return (
       <div className="jl-card h-full bg-white rounded-xl shadow-md overflow-hidden flex flex-col border border-gray-100">
@@ -211,7 +216,7 @@ const PodcastsList = ({ initialPodcasts = null }) => {
             )}
           </div>
 
-          <h3 className="text-lg font-bold text-[#002B36] mb-3 line-clamp-2 leading-tight">
+          <h3 className="text-lg font-bold text-[#002B36] mb-2 line-clamp-2 leading-tight">
             <Link
               href={`/podcasts/${podcast._id}`}
               className="hover:text-[#005F63] transition-colors"
@@ -219,6 +224,13 @@ const PodcastsList = ({ initialPodcasts = null }) => {
               {podcast.title}
             </Link>
           </h3>
+
+          {/* Compact 2-line plain-text excerpt (rendered only when description exists) */}
+          {excerpt && (
+            <p className="text-sm text-gray-600 line-clamp-2 leading-relaxed mb-3">
+              {excerpt}
+            </p>
+          )}
 
           {/* Compact Spotify Player for Dual-Platform Episodes */}
           {hasYoutube && hasSpotify && (

@@ -3,6 +3,7 @@ import Announcement from "../models/Announcement.js";
 import Podcast from "../models/Podcast.js";
 import TeamMember from "../models/TeamMember.js";
 import {
+  buildPodcastExcerpt,
   buildPodcastSortPipeline,
   extractYouTubeId,
   resolvePodcastSpotifyData,
@@ -57,7 +58,9 @@ export async function getPublicPodcastsList() {
 
   try {
     await dbConnect();
-    const raw = await Podcast.aggregate(buildPodcastSortPipeline());
+    const raw = await Podcast.aggregate(
+      buildPodcastSortPipeline({ includeDescription: true })
+    );
 
     return raw.map((p) => {
       const spotify = resolvePodcastSpotifyData(p);
@@ -65,6 +68,7 @@ export async function getPublicPodcastsList() {
         _id: String(p._id),
         title: String(p.title || ""),
         category: typeof p.category === "string" ? p.category : "",
+        excerpt: buildPodcastExcerpt(p.description || ""),
         youtubeUrl: String(p.youtubeUrl || ""),
         youtubeId: String(p.youtubeId || extractYouTubeId(p.youtubeUrl || "")),
         spotifyUrl: spotify.spotifyUrl,

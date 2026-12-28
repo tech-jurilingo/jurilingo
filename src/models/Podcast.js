@@ -3,6 +3,7 @@ import {
   PODCAST_CATEGORIES,
   extractYouTubeId,
   parseSpotifyPodcastUrl,
+  sanitizePodcastDescription,
   validatePodcastCategory,
 } from '../lib/podcastUtils.js';
 
@@ -15,6 +16,11 @@ const PodcastSchema = new mongoose.Schema({
   category: {
     type: String,
     enum: [...PODCAST_CATEGORIES, ''],
+    default: '',
+  },
+
+  description: {
+    type: String,
     default: '',
   },
 
@@ -90,6 +96,17 @@ PodcastSchema.pre('validate', function () {
     }
   } else {
     this.category = '';
+  }
+
+  if (this.description !== undefined && this.description !== null && this.description !== '') {
+    const checkedDesc = sanitizePodcastDescription(this.description);
+    if (checkedDesc.error) {
+      this.invalidate('description', checkedDesc.error);
+    } else {
+      this.description = checkedDesc.description;
+    }
+  } else {
+    this.description = '';
   }
 
   if (!this.youtubeId && !this.spotifyId) {

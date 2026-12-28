@@ -9,12 +9,38 @@ import {
   ArrowLeft,
   Headphones,
   Tag,
+  Bold,
+  Italic,
+  Underline as UnderlineIcon,
+  Heading2,
+  Heading3,
+  Pilcrow,
+  List,
+  ListOrdered,
+  Link2,
+  Unlink,
+  Quote,
+  Undo,
+  Redo,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useEditor, EditorContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import TiptapLink from "@tiptap/extension-link";
+import TextAlign from "@tiptap/extension-text-align";
 import { useAuth } from "@/app/contexts/AuthContext";
 import SpotifyEmbed from "@/components/SpotifyEmbed";
+import {
+  formatLegacyOrHtmlDescription,
+  normalizeSafeWebUrl,
+} from "@/lib/eventUtils";
 import {
   PODCAST_CATEGORIES,
   extractYouTubeId,
@@ -22,8 +48,24 @@ import {
   getEffectivePodcastDate,
   parseSpotifyPodcastUrl,
   resolvePodcastSpotifyData,
+  sanitizePodcastDescription,
   toPodcastDateInputValue,
 } from "@/lib/podcastUtils";
+
+const ToolbarButton = ({ onClick, isActive, icon: Icon, label, disabled }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    title={label}
+    aria-label={label}
+    className={`p-2 rounded hover:bg-gray-200 transition-colors ${
+      isActive ? "text-[#005F63] bg-[#005F63]/10" : "text-gray-600"
+    } disabled:opacity-40`}
+  >
+    <Icon size={17} />
+  </button>
+);
 
 const PodcastEditor = ({ podcastId = null }) => {
   const isEditing = Boolean(podcastId);
@@ -37,6 +79,16 @@ const PodcastEditor = ({ podcastId = null }) => {
   const [spotifyLink, setSpotifyLink] = useState("");
   const [publishDate, setPublishDate] = useState("");
   const [initialPublishDate, setInitialPublishDate] = useState("");
+  const [loadedDescription, setLoadedDescription] = useState(null);
+  const [initialDescription, setInitialDescription] = useState("");
+  const [descriptionTouched, setDescriptionTouched] = useState(false);
+
+  // Hyperlink modal state for rich-text description
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [linkUrlInput, setLinkUrlInput] = useState("");
+  const [linkTextInput, setLinkTextInput] = useState("");
+  const [linkModalError, setLinkModalError] = useState("");
+
   const [previewId, setPreviewId] = useState(null);
   const [spotifyPreview, setSpotifyPreview] = useState(null);
   const [spotifyInputError, setSpotifyInputError] = useState("");
@@ -52,6 +104,51 @@ const PodcastEditor = ({ podcastId = null }) => {
     bg: "#F5F5F0",
   };
 
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [2, 3, 4] },
+      }),
+      TiptapLink.configure({
+        openOnClick: false,
+        autolink: true,
+        linkOnPaste: true,
+        HTMLAttributes: {
+          target: "_blank",
+          rel: "noopener noreferrer",
+        },
+        validate: (href) => Boolean(normalizeSafeWebUrl(href)),
+      }),
+      TextAlign.configure({
+        types: ["heading", "paragraph"],
+      }),
+    ],
+    content: "",
+    immediatelyRender: false,
+    onUpdate: () => {
+      setDescriptionTouched(true);
+      setError("");
+      setSuccessMessage("");
+    },
+    editorProps: {
+      attributes: {
+        class:
+          "event-rich-content min-h-[180px] p-4 focus:outline-none text-base",
+      },
+    },
+  });
+
+  // Populate TipTap editor once both editor instance and fetched podcast description are ready
+  useEffect(() => {
+    if (editor && loadedDescription !== null) {
+      editor.commands.setContent(
+        loadedDescription ? formatLegacyOrHtmlDescription(loadedDescription) : "",
+        { emitUpdate: false }
+      );
+      setLoadedDescription(null);
+    }
+  }, [editor, loadedDescription]);
+
   // Load existing podcast data when in Edit mode
   useEffect(() => {
     if (!isEditing) return;
@@ -63,10 +160,13 @@ const PodcastEditor = ({ podcastId = null }) => {
         setIsLoadingExisting(true);
         setLoadError("");
 
-        const res = await fetch(`/api/podcast/by-id/${encodeURIComponent(podcastId)}`, {
-          cache: "no-store",
-          credentials: "include",
-        });
+        const res = await fetch(
+          `/api/podcast/by-id/${encodeURIComponent(podcastId)}`,
+          {
+            cache: "no-store",
+            credentials: "include",
+          }
+        );
         const data = await res.json().catch(() => null);
 
         if (!res.ok || !data?.success || !data.podcast) {
@@ -79,6 +179,8 @@ const PodcastEditor = ({ podcastId = null }) => {
           const spotify = resolvePodcastSpotifyData(pod);
           const effectiveDate = getEffectivePodcastDate(pod);
           const dateInput = toPodcastDateInputValue(effectiveDate);
+          const existingDesc =
+            typeof pod.description === "string" ? pod.description : "";
 
           setTitle(pod.title || "");
           setCategory(pod.category || "");
@@ -97,6 +199,9 @@ const PodcastEditor = ({ podcastId = null }) => {
           setSpotifyInputError("");
           setPublishDate(dateInput);
           setInitialPublishDate(dateInput);
+          setInitialDescription(existingDesc);
+          setLoadedDescription(existingDesc);
+          setDescriptionTouched(false);
         }
       } catch (err) {
         if (!cancelled) {
@@ -153,6 +258,99 @@ const PodcastEditor = ({ podcastId = null }) => {
     }
   };
 
+  // Open hyperlink modal for the rich-text description editor
+  const openLinkModal = () => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    const selectedText = editor.state.doc.textBetween(from, to, " ");
+    const previousUrl = editor.getAttributes("link").href || "";
+
+    setLinkUrlInput(previousUrl);
+    setLinkTextInput(selectedText);
+    setLinkModalError("");
+    setShowLinkModal(true);
+  };
+
+  const applyLink = () => {
+    if (!editor) return;
+    setLinkModalError("");
+
+    const safeUrl = normalizeSafeWebUrl(linkUrlInput);
+    if (!safeUrl) {
+      setLinkModalError(
+        "Please enter a valid http:// or https:// URL. Unsafe protocols are not permitted."
+      );
+      return;
+    }
+
+    const displayText = linkTextInput.trim();
+    const { empty } = editor.state.selection;
+
+    if (empty && displayText) {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: "text",
+          text: displayText,
+          marks: [
+            {
+              type: "link",
+              attrs: {
+                href: safeUrl,
+                target: "_blank",
+                rel: "noopener noreferrer",
+              },
+            },
+          ],
+        })
+        .run();
+    } else if (empty) {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: "text",
+          text: safeUrl,
+          marks: [
+            {
+              type: "link",
+              attrs: {
+                href: safeUrl,
+                target: "_blank",
+                rel: "noopener noreferrer",
+              },
+            },
+          ],
+        })
+        .run();
+    } else {
+      editor
+        .chain()
+        .focus()
+        .extendMarkRange("link")
+        .setLink({
+          href: safeUrl,
+          target: "_blank",
+          rel: "noopener noreferrer",
+        })
+        .run();
+    }
+
+    setDescriptionTouched(true);
+    setShowLinkModal(false);
+    setLinkUrlInput("");
+    setLinkTextInput("");
+  };
+
+  const handleClearDescription = () => {
+    if (!editor) return;
+    editor.commands.clearContent(false);
+    setDescriptionTouched(true);
+    setError("");
+    setSuccessMessage("");
+  };
+
   const handleSubmit = async () => {
     setError("");
     setSuccessMessage("");
@@ -186,6 +384,13 @@ const PodcastEditor = ({ podcastId = null }) => {
       }
     }
 
+    const rawEditorHtml = editor ? editor.getHTML() : "";
+    const checkedDesc = sanitizePodcastDescription(rawEditorHtml);
+    if (checkedDesc.error) {
+      setError(checkedDesc.error);
+      return;
+    }
+
     const payload = {
       title: trimmedTitle,
       youtubeUrl: trimmedYoutube,
@@ -193,9 +398,15 @@ const PodcastEditor = ({ podcastId = null }) => {
     };
 
     if (isEditing) {
-      // Never overwrite existing category or publication date unless explicitly changed
+      // Never overwrite existing category, description, or publication date unless explicitly changed
       if (category !== initialCategory) {
         payload.category = category;
+      }
+      if (
+        descriptionTouched &&
+        checkedDesc.description !== initialDescription
+      ) {
+        payload.description = checkedDesc.description;
       }
       if (publishDate && publishDate !== initialPublishDate) {
         payload.publishDate = publishDate;
@@ -203,6 +414,9 @@ const PodcastEditor = ({ podcastId = null }) => {
     } else {
       if (category) {
         payload.category = category;
+      }
+      if (checkedDesc.description) {
+        payload.description = checkedDesc.description;
       }
       if (publishDate) {
         payload.publishDate = publishDate;
@@ -228,7 +442,9 @@ const PodcastEditor = ({ podcastId = null }) => {
       if (!res.ok) {
         setError(
           data?.message ||
-            (isEditing ? "Failed to update podcast." : "Failed to create podcast.")
+            (isEditing
+              ? "Failed to update podcast."
+              : "Failed to create podcast.")
         );
         return;
       }
@@ -240,10 +456,16 @@ const PodcastEditor = ({ podcastId = null }) => {
             getEffectivePodcastDate(updatedPod)
           );
           const updatedSpotify = resolvePodcastSpotifyData(updatedPod);
+          const updatedDesc =
+            typeof updatedPod.description === "string"
+              ? updatedPod.description
+              : "";
           setPublishDate(updatedDateInput);
           setInitialPublishDate(updatedDateInput);
           setCategory(updatedPod.category || "");
           setInitialCategory(updatedPod.category || "");
+          setInitialDescription(updatedDesc);
+          setDescriptionTouched(false);
           setYoutubeLink(updatedPod.youtubeUrl || "");
           setPreviewId(
             updatedPod.youtubeId ||
@@ -273,6 +495,8 @@ const PodcastEditor = ({ podcastId = null }) => {
         setPreviewId(null);
         setSpotifyPreview(null);
         setSpotifyInputError("");
+        setDescriptionTouched(false);
+        editor?.commands.clearContent(false);
       }
     } catch (err) {
       console.error(
@@ -299,7 +523,7 @@ const PodcastEditor = ({ podcastId = null }) => {
           <div className="h-8 jl-shimmer rounded w-1/3" />
           <div className="h-12 jl-shimmer rounded w-full" />
           <div className="h-12 jl-shimmer rounded w-full" />
-          <div className="h-12 jl-shimmer rounded w-1/2" />
+          <div className="h-36 jl-shimmer rounded w-full" />
         </div>
       </div>
     );
@@ -366,7 +590,7 @@ const PodcastEditor = ({ podcastId = null }) => {
             </h2>
             <p className="text-sm text-gray-500">
               {isEditing
-                ? "Update podcast details or adjust its publication date"
+                ? "Update podcast details, episode notes, or publication date"
                 : "Share a moot court recording or legal discussion"}
             </p>
           </div>
@@ -437,7 +661,8 @@ const PodcastEditor = ({ podcastId = null }) => {
               </select>
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              Optional — helps visitors filter episodes by topic on the Podcasts page.
+              Optional — helps visitors filter episodes by topic on the Podcasts
+              page.
             </p>
           </div>
 
@@ -467,18 +692,20 @@ const PodcastEditor = ({ podcastId = null }) => {
                 />
               </div>
 
-              {isEditing && initialPublishDate && publishDate !== initialPublishDate && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPublishDate(initialPublishDate);
-                    setError("");
-                  }}
-                  className="text-xs font-semibold text-[#005F63] hover:underline shrink-0"
-                >
-                  Reset to original
-                </button>
-              )}
+              {isEditing &&
+                initialPublishDate &&
+                publishDate !== initialPublishDate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPublishDate(initialPublishDate);
+                      setError("");
+                    }}
+                    className="text-xs font-semibold text-[#005F63] hover:underline shrink-0"
+                  >
+                    Reset to original
+                  </button>
+                )}
 
               {!isEditing && publishDate && (
                 <button
@@ -492,10 +719,199 @@ const PodcastEditor = ({ podcastId = null }) => {
             </div>
             <p className="text-xs text-gray-500 mt-2">
               {isEditing
-                ? `Current publication date: ${
-                    formatPodcastDate(initialPublishDate, "Not set")
-                  }. Leave unchanged to preserve the existing publication date.`
+                ? `Current publication date: ${formatPodcastDate(
+                    initialPublishDate,
+                    "Not set"
+                  )}. Leave unchanged to preserve the existing publication date.`
                 : "Choose any past or future publication date, or leave blank to use today's date."}
+            </p>
+          </div>
+
+          {/* Optional Rich-Text Episode Description */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label className="block text-sm font-bold text-gray-700">
+                Episode Description{" "}
+                <span className="font-normal text-gray-400">(Optional)</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={handleClearDescription}
+                className="text-xs font-medium text-gray-500 hover:text-gray-700"
+              >
+                Clear description
+              </button>
+            </div>
+
+            <div className="border border-gray-300 rounded-lg overflow-hidden focus-within:border-[#E3B65B] focus-within:ring-1 focus-within:ring-[#E3B65B] transition-all">
+              {/* Rich-Text Toolbar */}
+              <div className="flex flex-wrap items-center gap-1 p-2 bg-gray-50 border-b border-gray-200">
+                <ToolbarButton
+                  onClick={() => editor?.chain().focus().toggleBold().run()}
+                  isActive={editor?.isActive("bold")}
+                  icon={Bold}
+                  label="Bold"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() => editor?.chain().focus().toggleItalic().run()}
+                  isActive={editor?.isActive("italic")}
+                  icon={Italic}
+                  label="Italic"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().toggleUnderline().run()
+                  }
+                  isActive={editor?.isActive("underline")}
+                  icon={UnderlineIcon}
+                  label="Underline"
+                  disabled={!editor}
+                />
+
+                <div className="w-px h-5 bg-gray-300 mx-1" />
+
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().toggleHeading({ level: 2 }).run()
+                  }
+                  isActive={editor?.isActive("heading", { level: 2 })}
+                  icon={Heading2}
+                  label="Heading 2"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().toggleHeading({ level: 3 }).run()
+                  }
+                  isActive={editor?.isActive("heading", { level: 3 })}
+                  icon={Heading3}
+                  label="Heading 3"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() => editor?.chain().focus().setParagraph().run()}
+                  isActive={editor?.isActive("paragraph")}
+                  icon={Pilcrow}
+                  label="Paragraph"
+                  disabled={!editor}
+                />
+
+                <div className="w-px h-5 bg-gray-300 mx-1" />
+
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().toggleBulletList().run()
+                  }
+                  isActive={editor?.isActive("bulletList")}
+                  icon={List}
+                  label="Bullet List"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().toggleOrderedList().run()
+                  }
+                  isActive={editor?.isActive("orderedList")}
+                  icon={ListOrdered}
+                  label="Numbered List"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().toggleBlockquote().run()
+                  }
+                  isActive={editor?.isActive("blockquote")}
+                  icon={Quote}
+                  label="Quote"
+                  disabled={!editor}
+                />
+
+                <div className="w-px h-5 bg-gray-300 mx-1" />
+
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().setTextAlign("left").run()
+                  }
+                  isActive={editor?.isActive({ textAlign: "left" })}
+                  icon={AlignLeft}
+                  label="Align Left"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().setTextAlign("center").run()
+                  }
+                  isActive={editor?.isActive({ textAlign: "center" })}
+                  icon={AlignCenter}
+                  label="Align Center"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().setTextAlign("right").run()
+                  }
+                  isActive={editor?.isActive({ textAlign: "right" })}
+                  icon={AlignRight}
+                  label="Align Right"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() =>
+                    editor?.chain().focus().setTextAlign("justify").run()
+                  }
+                  isActive={editor?.isActive({ textAlign: "justify" })}
+                  icon={AlignJustify}
+                  label="Justify"
+                  disabled={!editor}
+                />
+
+                <div className="w-px h-5 bg-gray-300 mx-1" />
+
+                <ToolbarButton
+                  onClick={openLinkModal}
+                  isActive={editor?.isActive("link")}
+                  icon={Link2}
+                  label="Insert Link"
+                  disabled={!editor}
+                />
+                <ToolbarButton
+                  onClick={() => editor?.chain().focus().unsetLink().run()}
+                  isActive={false}
+                  icon={Unlink}
+                  label="Remove Link"
+                  disabled={!editor || !editor.isActive("link")}
+                />
+
+                <div className="w-px h-5 bg-gray-300 mx-1" />
+
+                <ToolbarButton
+                  onClick={() => editor?.chain().focus().undo().run()}
+                  isActive={false}
+                  icon={Undo}
+                  label="Undo"
+                  disabled={!editor || !editor.can().undo()}
+                />
+                <ToolbarButton
+                  onClick={() => editor?.chain().focus().redo().run()}
+                  isActive={false}
+                  icon={Redo}
+                  label="Redo"
+                  disabled={!editor || !editor.can().redo()}
+                />
+              </div>
+
+              <div className="bg-white">
+                <EditorContent editor={editor} />
+              </div>
+            </div>
+
+            <p className="text-xs text-gray-500 mt-2">
+              Add episode summary, guest details, timestamps, or key takeaways.
+              Displayed in full on the episode page and as a short excerpt on
+              the Podcasts listing.
             </p>
           </div>
 
@@ -506,7 +922,9 @@ const PodcastEditor = ({ podcastId = null }) => {
               className="block text-sm font-bold text-gray-700 mb-2"
             >
               YouTube Video Link{" "}
-              <span className="font-normal text-gray-400">(Optional if Spotify provided)</span>
+              <span className="font-normal text-gray-400">
+                (Optional if Spotify provided)
+              </span>
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -522,7 +940,8 @@ const PodcastEditor = ({ podcastId = null }) => {
               />
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              You can provide a YouTube link, a Spotify link below, or both (at least one is required).
+              You can provide a YouTube link, a Spotify link below, or both (at
+              least one is required).
             </p>
           </div>
 
@@ -569,7 +988,8 @@ const PodcastEditor = ({ podcastId = null }) => {
               <p className="text-xs text-red-600 mt-2">{spotifyInputError}</p>
             ) : (
               <p className="text-xs text-gray-500 mt-2">
-                Paste an official Spotify episode or show URL (e.g., https://open.spotify.com/episode/... or /show/...).
+                Paste an official Spotify episode or show URL (e.g.,
+                https://open.spotify.com/episode/... or /show/...).
               </p>
             )}
           </div>
@@ -659,6 +1079,91 @@ const PodcastEditor = ({ podcastId = null }) => {
           </div>
         </div>
       </div>
+
+      {/* Safe Hyperlink Modal for Rich-Text Description */}
+      {showLinkModal && (
+        <div
+          className="jl-backdrop-enter fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => setShowLinkModal(false)}
+        >
+          <div
+            className="jl-modal-enter bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold font-serif text-[#002B36]">
+                Insert Hyperlink
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowLinkModal(false)}
+                aria-label="Close hyperlink dialog"
+                className="text-gray-400 hover:text-gray-700"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div>
+              <label
+                htmlFor="podcast-desc-link-url"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Link URL
+              </label>
+              <input
+                id="podcast-desc-link-url"
+                type="url"
+                value={linkUrlInput}
+                onChange={(e) => {
+                  setLinkUrlInput(e.target.value);
+                  setLinkModalError("");
+                }}
+                placeholder="https://example.com"
+                className="jl-input w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:border-[#005F63] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="podcast-desc-link-text"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Display Text (Optional)
+              </label>
+              <input
+                id="podcast-desc-link-text"
+                type="text"
+                value={linkTextInput}
+                onChange={(e) => setLinkTextInput(e.target.value)}
+                placeholder="E.g., Read full judgment"
+                className="jl-input w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:border-[#005F63] focus:outline-none"
+              />
+            </div>
+
+            {linkModalError && (
+              <p className="text-xs text-red-600">{linkModalError}</p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowLinkModal(false)}
+                className="jl-btn px-4 py-2 rounded-md text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={applyLink}
+                className="jl-btn px-5 py-2 rounded-md text-sm font-bold text-white bg-[#005F63] hover:bg-[#004a4d]"
+              >
+                Insert Link
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

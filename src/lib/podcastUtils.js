@@ -6,9 +6,15 @@
  */
 
 import { normalizeSiteOrigin } from "./blogShare.js";
+import {
+  extractPlainText,
+  formatLegacyOrHtmlDescription,
+} from "./eventUtils.js";
 
 const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PODCAST_DETAIL_PATH_PREFIX = "/podcasts/";
+export const MAX_PODCAST_DESCRIPTION_LENGTH = 25000;
+export const DEFAULT_PODCAST_EXCERPT_LENGTH = 130;
 const SPOTIFY_ID_REGEX = /^[a-zA-Z0-9]{22}$/;
 const SPOTIFY_PATH_REGEX =
   /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(episode|show)\/([a-zA-Z0-9]{22})\/?$/i;
@@ -82,6 +88,68 @@ export function sanitizePodcastSearchQuery(raw) {
  */
 export function escapePodcastRegex(value = "") {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Validates and sanitizes an optional rich-text podcast description.
+ * - Reuses JuriLingo's strict HTML sanitizer (blocks scripts, iframes, event handlers, javascript: URLs).
+ * - Normalizes empty TipTap markup (e.g. "<p></p>") to "" so blank editors never store junk HTML.
+ * - Enforces MAX_PODCAST_DESCRIPTION_LENGTH cleanly.
+ */
+export function sanitizePodcastDescription(raw) {
+  if (raw === undefined || raw === null || raw === "") {
+    return { empty: true, description: "" };
+  }
+
+  if (typeof raw !== "string") {
+    return { error: "Invalid podcast description format." };
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { empty: true, description: "" };
+  }
+
+  if (trimmed.length > MAX_PODCAST_DESCRIPTION_LENGTH * 2) {
+    return {
+      error: `Podcast description must not exceed ${MAX_PODCAST_DESCRIPTION_LENGTH} characters.`,
+    };
+  }
+
+  const sanitized = formatLegacyOrHtmlDescription(trimmed);
+  const plainText = extractPlainText(sanitized);
+
+  if (!plainText) {
+    return { empty: true, description: "" };
+  }
+
+  if (sanitized.length > MAX_PODCAST_DESCRIPTION_LENGTH) {
+    return {
+      error: `Podcast description must not exceed ${MAX_PODCAST_DESCRIPTION_LENGTH} characters.`,
+    };
+  }
+
+  return { empty: false, description: sanitized };
+}
+
+/**
+ * Builds a clean, compact plain-text excerpt from a rich-text or plain-text description
+ * for /podcasts listing cards (never leaks raw HTML into listing payloads).
+ */
+export function buildPodcastExcerpt(
+  description = "",
+  maxLength = DEFAULT_PODCAST_EXCERPT_LENGTH
+) {
+  if (typeof description !== "string" || !description.trim()) return "";
+  const plain = extractPlainText(description);
+  if (!plain) return "";
+  if (plain.length <= maxLength) return plain;
+
+  const sliced = plain.slice(0, maxLength).trim();
+  const lastSpace = sliced.lastIndexOf(" ");
+  const truncated =
+    lastSpace > Math.floor(maxLength * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  return `${truncated.replace(/[.,;:!?-]+$/, "")}...`;
 }
 
 /**
@@ -366,6 +434,7 @@ export function buildPodcastSortPipeline({
   q = "",
   sort = "latest",
   limit = null,
+  includeDescription = false,
 } = {}) {
   const pipeline = [];
   const match = {};
@@ -426,6 +495,7 @@ export function buildPodcastSortPipeline({
     $project: {
       title: 1,
       category: 1,
+      ...(includeDescription ? { description: 1 } : {}),
       youtubeUrl: 1,
       youtubeId: 1,
       spotifyUrl: 1,
@@ -570,20 +640,20 @@ export function buildCanonicalPodcastUrl({ podcastId, origin }) {
 }
 
 /**
- * Builds a factual meta description using ONLY real stored podcast fields.
- * Never invents fake summaries or fabricated metadata.
+ * Builds a factual plain-text meta description using ONLY real stored podcast fields.
+ * Strips rich-text HTML cleanly and never invents fake summaries or metadata.
  */
 export function buildPodcastMetaDescription(podcast) {
   if (!podcast) {
     return "Listen to legal podcasts and discussions on JuriLingo.";
   }
 
-  const rawDescription =
-    typeof podcast.description === "string" ? podcast.description.trim() : "";
-  if (rawDescription) {
-    return rawDescription.length > 160
-      ? `${rawDescription.slice(0, 157).trimEnd()}...`
-      : rawDescription;
+  const plainDescription =
+    typeof podcast.description === "string"
+      ? extractPlainText(podcast.description)
+      : "";
+  if (plainDescription) {
+    return buildPodcastExcerpt(plainDescription, 160);
   }
 
   const title = String(podcast.title || "JuriLingo Podcast").trim();
@@ -652,15 +722,18 @@ export function buildPodcastJsonLd({ podcast, canonicalUrl, siteOrigin = "" }) {
     sameAs.push(spotify.spotifyUrl);
   }
 
+  const plainDescription =
+    typeof podcast.description === "string"
+      ? extractPlainText(podcast.description)
+      : "";
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "PodcastEpisode",
     name: title,
     ...(canonicalUrl ? { url: canonicalUrl } : {}),
     ...(datePublished ? { datePublished } : {}),
-    ...(typeof podcast.description === "string" && podcast.description.trim()
-      ? { description: podcast.description.trim() }
-      : {}),
+    ...(plainDescription ? { description: plainDescription } : {}),
     ...(typeof podcast.category === "string" && podcast.category.trim()
       ? { genre: podcast.category.trim() }
       : {}),

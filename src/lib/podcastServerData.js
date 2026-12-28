@@ -5,6 +5,7 @@ import Podcast from "../models/Podcast.js";
 import {
   extractYouTubeId,
   resolvePodcastSpotifyData,
+  sanitizePodcastDescription,
   validatePodcastCategory,
 } from "./podcastUtils.js";
 
@@ -21,8 +22,8 @@ export function serializePodcastDetail(doc) {
   const spotify = resolvePodcastSpotifyData(doc);
   const category =
     typeof doc.category === "string" ? doc.category.trim() : "";
-  const description =
-    typeof doc.description === "string" ? doc.description.trim() : "";
+  const sanitizedDesc = sanitizePodcastDescription(doc.description || "");
+  const description = !sanitizedDesc.error ? sanitizedDesc.description : "";
 
   return {
     _id: String(doc._id),

@@ -29,6 +29,7 @@ import {
   buildPodcastMetaDescription,
   formatPodcastDate,
   getEffectivePodcastDate,
+  sanitizePodcastDescription,
   serializeSafeJsonLd,
 } from "@/lib/podcastUtils";
 
@@ -112,6 +113,8 @@ export default async function PodcastDetailPage({ params }) {
   const hasSpotify = Boolean(podcast.spotifyId);
   const formattedDate = formatPodcastDate(getEffectivePodcastDate(podcast));
   const metaDescription = buildPodcastMetaDescription(podcast);
+  const checkedDesc = sanitizePodcastDescription(podcast.description || "");
+  const safeDescriptionHtml = !checkedDesc.error ? checkedDesc.description : "";
 
   const jsonLd = buildPodcastJsonLd({
     podcast,
@@ -209,11 +212,12 @@ export default async function PodcastDetailPage({ params }) {
                 {podcast.title}
               </h1>
 
-              {/* Optional Description (rendered only when stored) */}
-              {podcast.description && (
-                <p className="text-gray-700 text-base leading-relaxed whitespace-pre-line mb-6">
-                  {podcast.description}
-                </p>
+              {/* Optional Sanitized Rich-Text Description (rendered only when stored) */}
+              {safeDescriptionHtml && (
+                <div
+                  className="event-rich-content text-base mb-6 leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: safeDescriptionHtml }}
+                />
               )}
 
               {/* Secondary Spotify Player for Dual-Platform Episodes */}
