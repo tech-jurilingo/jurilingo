@@ -4,6 +4,7 @@ import Blog from "../models/Blog.js";
 import Competition from "../models/Competition.js";
 import Podcast from "../models/Podcast.js";
 import { extractPlainText } from "./eventUtils.js";
+import { normalizeBlogLikes } from "./blogLikes.js";
 import { resolveEventIsPaid, toPublicEventObject } from "./paymentUtils.js";
 import {
   buildPodcastSortPipeline,
@@ -45,6 +46,8 @@ export function serializeHomepageBlogs(rawDocs = []) {
     const excerpt =
       plain.length > 150 ? `${plain.slice(0, 150).trimEnd()}...` : plain;
 
+    const { likesCount } = normalizeBlogLikes(blog);
+
     return {
       _id: String(blog._id),
       title: String(blog.title || ""),
@@ -53,7 +56,7 @@ export function serializeHomepageBlogs(rawDocs = []) {
         ? new Date(blog.publishDate || blog.createdAt).toISOString()
         : null,
       excerpt,
-      likesCount: Array.isArray(blog.likes) ? blog.likes.length : 0,
+      likesCount,
       viewCount: Number(blog.viewCount) || 0,
     };
   });
@@ -160,7 +163,7 @@ export async function getHomepageData() {
           .lean(),
 
         Blog.find()
-          .select("title author content publishDate createdAt likes viewCount")
+          .select("title author content publishDate createdAt likes legacyLikesCount viewCount")
           .sort({ publishDate: -1, createdAt: -1 })
           .limit(3)
           .lean(),

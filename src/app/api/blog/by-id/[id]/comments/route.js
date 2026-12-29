@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
+import "@/models/User";
 import { verifyToken } from "@/middlewares/auth";
 
 // GET /api/blog/by-id/[id]/comments
@@ -33,7 +34,7 @@ export async function GET(request, { params }) {
 
     return NextResponse.json({
       success: true,
-      comments: blog.comments,
+      comments: Array.isArray(blog.comments) ? blog.comments : [],
     });
   } catch (error) {
     console.error("Fetch comments error:", error);

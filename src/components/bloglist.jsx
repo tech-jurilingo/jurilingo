@@ -11,6 +11,7 @@ import {
 import Link from 'next/link';
 import { useAuth } from '@/app/contexts/AuthContext';
 import { extractPlainText } from '@/lib/eventUtils';
+import { getBlogLikesCount, hasUserLikedBlog } from '@/lib/blogLikes';
 import ScrollReveal from '@/components/ScrollReveal';
 
 const BlogsList = ({ initialBlogs = null }) => {
@@ -98,7 +99,22 @@ const BlogsList = ({ initialBlogs = null }) => {
       setBlogs((previous) =>
         previous.map((blog) =>
           blog._id === blogId
-            ? { ...blog, likes: data.likes }
+            ? {
+                ...blog,
+                likes: Array.isArray(data.likes) ? data.likes : [],
+                legacyLikesCount:
+                  typeof data.legacyLikesCount === 'number'
+                    ? data.legacyLikesCount
+                    : blog.legacyLikesCount || 0,
+                likesCount:
+                  typeof data.likesCount === 'number'
+                    ? data.likesCount
+                    : typeof data.likeCount === 'number'
+                      ? data.likeCount
+                      : Array.isArray(data.likes)
+                        ? data.likes.length
+                        : 0,
+              }
             : blog
         )
       );
@@ -153,12 +169,7 @@ const BlogsList = ({ initialBlogs = null }) => {
       : text;
   };
 
-  const hasLiked = (blog) =>
-    user &&
-    blog.likes?.some(
-      (like) =>
-        String(like?._id || like) === String(user.userId)
-    );
+  const hasLiked = (blog) => hasUserLikedBlog(blog, user?.userId);
 
   return (
     <div
@@ -221,11 +232,12 @@ const BlogsList = ({ initialBlogs = null }) => {
 
                   <div className="flex items-center text-xs text-[#E3B65B] font-bold uppercase tracking-wider mb-3">
                     <Calendar size={14} className="mr-1" />
-                    {blog.publishDate
+                    {blog.publishDate && !Number.isNaN(new Date(blog.publishDate).getTime())
                       ? new Date(blog.publishDate).toLocaleDateString('en-IN', {
                           year: 'numeric',
                           month: 'short',
                           day: 'numeric',
+                          timeZone: 'Asia/Kolkata',
                         })
                       : 'Date unavailable'}
                   </div>
@@ -265,7 +277,7 @@ const BlogsList = ({ initialBlogs = null }) => {
                             : 'hover:scale-110'
                         }`}
                       />
-                      {blog.likes?.length || 0} Likes
+                      {getBlogLikesCount(blog)} Likes
                       {likingId === blog._id ? '...' : ''}
                     </button>
 

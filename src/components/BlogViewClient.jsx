@@ -15,6 +15,7 @@ import { useParams } from 'next/navigation';
 import BlogShareMenu from '@/components/BlogShareMenu';
 import { useAuth } from '@/app/contexts/AuthContext';
 import { extractBlogReferences } from '@/lib/blogReferences';
+import { getBlogLikesCount, hasUserLikedBlog } from '@/lib/blogLikes';
 
 const addLazyLoadingToBlogHtml = (html = '') => {
   if (typeof html !== 'string' || !html) return '';
@@ -108,11 +109,15 @@ const BlogViewClient = ({
     event.stopPropagation();
 
     destination.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}${href}`
-    );
+    try {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}${href}`
+      );
+    } catch {
+      // Ignore history API restrictions in embedded webviews.
+    }
   };
 
   const handleReturnToMarker = (event, markerId) => {
@@ -121,11 +126,15 @@ const BlogViewClient = ({
     if (!marker) return;
 
     marker.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}#${markerId}`
-    );
+    try {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#${markerId}`
+      );
+    } catch {
+      // Ignore history API restrictions in embedded webviews.
+    }
   };
 
   // Fallback client fetch only when server did not pre-populate initialBlog
@@ -176,7 +185,11 @@ const BlogViewClient = ({
     if (!blogId || !blog?._id || typeof window === 'undefined') return;
 
     const storageKey = `jurilingo-viewed-${blogId}`;
-    if (sessionStorage.getItem(storageKey)) return;
+    try {
+      if (window.sessionStorage.getItem(storageKey)) return;
+    } catch {
+      // Storage may be unavailable in strict private/in-app browsers.
+    }
 
     const recordView = async () => {
       try {
@@ -185,14 +198,18 @@ const BlogViewClient = ({
           { method: 'POST', cache: 'no-store' }
         );
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
 
         if (!response.ok || !data.success) {
           console.error('Unable to record blog view:', data);
           return;
         }
 
-        sessionStorage.setItem(storageKey, 'true');
+        try {
+          window.sessionStorage.setItem(storageKey, 'true');
+        } catch {
+          // Ignore storage write errors in restricted webviews.
+        }
         setBlog((previous) =>
           previous ? { ...previous, viewCount: data.viewCount } : previous
         );
@@ -219,7 +236,7 @@ const BlogViewClient = ({
         }
       );
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (response.status === 401) {
         clearAuth();
@@ -231,7 +248,24 @@ const BlogViewClient = ({
       }
 
       setBlog((previous) =>
-        previous ? { ...previous, likes: data.likes } : previous
+        previous
+          ? {
+              ...previous,
+              likes: Array.isArray(data.likes) ? data.likes : [],
+              legacyLikesCount:
+                typeof data.legacyLikesCount === 'number'
+                  ? data.legacyLikesCount
+                  : previous.legacyLikesCount || 0,
+              likesCount:
+                typeof data.likesCount === 'number'
+                  ? data.likesCount
+                  : typeof data.likeCount === 'number'
+                    ? data.likeCount
+                    : Array.isArray(data.likes)
+                      ? data.likes.length
+                      : 0,
+            }
+          : previous
       );
     } catch (err) {
       console.error('Like update error:', err);
@@ -253,13 +287,13 @@ const BlogViewClient = ({
         `/api/blog/by-id/${encodeURIComponent(blogId)}/comments`
       );
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data.success) {
         throw new Error(data.message || 'Unable to load comments.');
       }
 
-      setComments(data.comments || []);
+      setComments(Array.isArray(data.comments) ? data.comments.filter(Boolean) : []);
     } catch (err) {
       console.error('Fetch comments error:', err);
       setCommentError(err.message || 'Unable to load comments.');
@@ -367,7 +401,10 @@ const BlogViewClient = ({
     );
   }
 
-  const authorName = blog.author || 'JuriLingo';
+  const authorName =
+    typeof blog.author === 'string' && blog.author.trim()
+      ? blog.author.trim()
+      : 'JuriLingo';
 
   const date = blog.publishDate ? new Date(blog.publishDate) : null;
 
@@ -377,8 +414,13 @@ const BlogViewClient = ({
           year: 'numeric',
           month: 'long',
           day: 'numeric',
+          timeZone: 'Asia/Kolkata',
         })
       : '';
+
+  const isLikedByCurrentUser = hasUserLikedBlog(blog, currentUser?.userId);
+  const displayedLikesCount = getBlogLikesCount(blog);
+  const safeComments = Array.isArray(comments) ? comments.filter(Boolean) : [];
 
   return (
     <div className="grow w-full py-12 px-4 md:px-8 bg-white">
@@ -431,16 +473,12 @@ const BlogViewClient = ({
             <Heart
               size={20}
               className={
-                currentUser &&
-                blog.likes?.some(
-                  (like) =>
-                    String(like?._id || like) === String(currentUser.userId)
-                )
+                isLikedByCurrentUser
                   ? 'fill-red-500 text-red-500'
                   : ''
               }
             />
-            {blog.likes?.length || 0} Likes
+            {displayedLikesCount} Likes
             {liking ? '...' : ''}
           </button>
 
@@ -602,7 +640,7 @@ const BlogViewClient = ({
             <MessageCircle size={24} className="text-[#005F63]" />
 
             <h2 className="text-2xl font-bold font-serif text-[#002B36]">
-              Comments ({comments.length})
+              Comments ({safeComments.length})
             </h2>
           </div>
 
@@ -668,7 +706,7 @@ const BlogViewClient = ({
           {/* Existing comments */}
           {commentsLoading ? (
             <p className="text-gray-500 text-sm">Loading comments...</p>
-          ) : comments.length === 0 ? (
+          ) : safeComments.length === 0 ? (
             <div className="text-center py-10 bg-gray-50 rounded-lg">
               <MessageCircle
                 size={30}
@@ -681,8 +719,12 @@ const BlogViewClient = ({
             </div>
           ) : (
             <div className="space-y-6">
-              {comments.map((comment) => {
-                const commenterName = comment.user?.name || 'Registered User';
+              {safeComments.map((comment, idx) => {
+                const rawCommenter = comment?.user?.name;
+                const commenterName =
+                  typeof rawCommenter === 'string' && rawCommenter.trim()
+                    ? rawCommenter.trim()
+                    : 'Registered User';
 
                 const commentDate = comment.createdAt
                   ? new Date(comment.createdAt)
@@ -690,7 +732,7 @@ const BlogViewClient = ({
 
                 return (
                   <article
-                    key={comment._id}
+                    key={comment._id || `comment-${idx}`}
                     className="flex gap-4 border-b border-gray-100 pb-6"
                   >
                     <div className="w-10 h-10 shrink-0 rounded-full bg-[#E3B65B]/20 flex items-center justify-center text-[#005F63]">
@@ -711,13 +753,14 @@ const BlogViewClient = ({
                               day: 'numeric',
                               month: 'short',
                               year: 'numeric',
+                              timeZone: 'Asia/Kolkata',
                             })}
                           </time>
                         )}
                       </div>
 
                       <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap break-words">
-                        {comment.text}
+                        {typeof comment.text === 'string' ? comment.text : ''}
                       </p>
                     </div>
                   </article>

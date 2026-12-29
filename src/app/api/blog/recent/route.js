@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
 import { extractPlainText } from "@/lib/eventUtils";
+import { normalizeBlogLikes } from "@/lib/blogLikes";
 
 export async function GET(request) {
   try {
@@ -14,7 +15,7 @@ export async function GET(request) {
     await dbConnect();
 
     const rawBlogs = await Blog.find()
-      .select("title author content publishDate createdAt likes viewCount")
+      .select("title author content publishDate createdAt likes legacyLikesCount viewCount")
       .sort({ publishDate: -1, createdAt: -1 })
       .limit(limit)
       .lean();
@@ -23,6 +24,7 @@ export async function GET(request) {
       const plain = extractPlainText(blog.content || "");
       const excerpt =
         plain.length > 150 ? `${plain.slice(0, 150).trimEnd()}...` : plain;
+      const { likesCount } = normalizeBlogLikes(blog);
 
       return {
         _id: String(blog._id),
@@ -30,7 +32,7 @@ export async function GET(request) {
         author: blog.author,
         publishDate: blog.publishDate || blog.createdAt,
         excerpt,
-        likesCount: Array.isArray(blog.likes) ? blog.likes.length : 0,
+        likesCount,
         viewCount: blog.viewCount || 0,
       };
     });

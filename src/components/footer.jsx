@@ -64,6 +64,26 @@ const Footer = () => {
               >
                 <Youtube size={20} />
               </Link>
+
+              {/* Spotify */}
+              <a
+                href="https://open.spotify.com/show/5ngKxBTMTUMuCAJ4GPuv46?si=c87dccc17b71459c"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="JuriLingo on Spotify"
+                title="Listen to JuriLingo on Spotify"
+                className="bg-white/10 p-2 rounded-full hover:bg-white/20 transition-colors inline-flex items-center justify-center"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.503 17.306a.748.748 0 0 1-1.03.249c-2.82-1.723-6.371-2.113-10.553-1.158a.75.75 0 0 1-.334-1.463c4.576-1.046 8.501-.596 11.668 1.341a.75.75 0 0 1 .249 1.031zm1.469-3.268a.937.937 0 0 1-1.288.309c-3.228-1.984-8.151-2.559-11.97-1.4a.938.938 0 1 1-.544-1.795c4.362-1.323 9.784-.683 13.494 1.598a.938.938 0 0 1 .308 1.288zm.126-3.403c-3.872-2.299-10.258-2.511-13.954-1.389a1.125 1.125 0 1 1-.653-2.153c4.243-1.288 11.296-1.039 15.753 1.607a1.125 1.125 0 0 1-1.146 1.935z" />
+                </svg>
+              </a>
             </div>
           </div>
 

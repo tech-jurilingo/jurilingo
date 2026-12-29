@@ -1,11 +1,13 @@
 
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
 import { verifyToken } from "@/middlewares/auth";
+import { toggleBlogLikeAtomic } from "@/lib/blogLikesServer";
 
-// POST /api/blog/[id]/like
+// POST /api/blog/by-id/[id]/like
 // Registered users can like or unlike a blog.
 export async function POST(request, { params }) {
   try {
@@ -34,41 +36,33 @@ export async function POST(request, { params }) {
 
     await dbConnect();
 
-    const blog = await Blog.findById(id);
+    const result = await toggleBlogLikeAtomic(Blog, id, userId);
 
-    if (!blog) {
+    if (!result.found) {
       return NextResponse.json(
         { success: false, message: "Blog not found" },
         { status: 404 }
       );
     }
 
-    const alreadyLiked = blog.likes.some(
-      (like) => like.toString() === userId.toString()
+    revalidatePath("/");
+    revalidatePath("/blogs");
+    revalidatePath(`/blogs/view/${id}`);
+
+    return NextResponse.json(
+      {
+        success: true,
+        liked: result.liked,
+        likes: result.likes,
+        legacyLikesCount: result.legacyLikesCount,
+        likesCount: result.likesCount,
+        likeCount: result.likesCount,
+        message: result.liked
+          ? "Blog liked successfully"
+          : "Blog unliked successfully",
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
     );
-
-    if (alreadyLiked) {
-      await Blog.updateOne(
-        { _id: id },
-        { $pull: { likes: userId } }
-      );
-    } else {
-      await Blog.updateOne(
-        { _id: id },
-        { $addToSet: { likes: userId } }
-      );
-    }
-
-    const updatedBlog = await Blog.findById(id).select("likes");
-
-    return NextResponse.json({
-      success: true,
-      liked: !alreadyLiked,
-      likesCount: updatedBlog.likes.length,
-      message: alreadyLiked
-        ? "Blog unliked successfully"
-        : "Blog liked successfully",
-    });
   } catch (error) {
     console.error("Blog like error:", error);
 

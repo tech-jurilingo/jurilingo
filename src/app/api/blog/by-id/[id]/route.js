@@ -5,6 +5,7 @@ import Blog from "@/models/Blog";
 import mongoose from "mongoose";
 import { verifyToken } from "@/middlewares/auth";
 import { verifyAdmin } from "@/middlewares/verifyAdmin";
+import { normalizeBlogLikes } from "@/lib/blogLikes";
 
 // GET /api/blog/:id
 export async function GET(request, { params }) {
@@ -36,9 +37,21 @@ export async function GET(request, { params }) {
       );
     }
 
+    const normalizedLikes = normalizeBlogLikes(blog);
+
     return NextResponse.json({
       success: true,
-      blog,
+      blog: {
+        ...blog,
+        _id: String(blog._id),
+        title: typeof blog.title === "string" ? blog.title : "",
+        author: typeof blog.author === "string" && blog.author.trim() ? blog.author : "JuriLingo",
+        content: typeof blog.content === "string" ? blog.content : "",
+        likes: normalizedLikes.likes,
+        legacyLikesCount: normalizedLikes.legacyLikesCount,
+        likesCount: normalizedLikes.likesCount,
+        viewCount: Number(blog.viewCount) || 0,
+      },
     });
   } catch (error) {
     console.error("Error fetching blog by id:", error);

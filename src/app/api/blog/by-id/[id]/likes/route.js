@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
 import { verifyToken } from "@/middlewares/auth";
+import { toggleBlogLikeAtomic } from "@/lib/blogLikesServer";
 
 export async function POST(request, { params }) {
   try {
@@ -29,47 +30,35 @@ export async function POST(request, { params }) {
 
     await dbConnect();
 
-    const blog = await Blog.findById(id).select("likes");
+    const result = await toggleBlogLikeAtomic(Blog, id, userId);
 
-    if (!blog) {
+    if (!result.found) {
       return NextResponse.json(
         { success: false, message: "Blog not found" },
         { status: 404 }
       );
     }
 
-    const alreadyLiked = (blog.likes || []).some(
-      (like) => like.toString() === userId.toString()
-    );
-
-    if (alreadyLiked) {
-      await Blog.updateOne(
-        { _id: id },
-        { $pull: { likes: new mongoose.Types.ObjectId(userId) } }
-      );
-    } else {
-      await Blog.updateOne(
-        { _id: id },
-        { $addToSet: { likes: new mongoose.Types.ObjectId(userId) } }
-      );
-    }
-
-    const updatedBlog = await Blog.findById(id).select("likes");
     revalidatePath("/");
     revalidatePath("/blogs");
+    revalidatePath(`/blogs/view/${id}`);
 
-    return NextResponse.json({
-      success: true,
-      liked: !alreadyLiked,
-      likes: updatedBlog.likes,
-      likeCount: updatedBlog.likes.length,
-    });
-
+    return NextResponse.json(
+      {
+        success: true,
+        liked: result.liked,
+        likes: result.likes,
+        legacyLikesCount: result.legacyLikesCount,
+        likeCount: result.likesCount,
+        likesCount: result.likesCount,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (error) {
     console.error("Toggle blog like error:", error);
 
     return NextResponse.json(
-      { success: false, message: error.message || "Unable to update like" },
+      { success: false, message: "Unable to update like" },
       { status: 500 }
     );
   }

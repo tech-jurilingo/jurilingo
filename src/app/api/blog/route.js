@@ -78,7 +78,7 @@ export async function GET() {
     await dbConnect();
 
     const rawBlogs = await Blog.find()
-      .select("title author content publishDate createdAt likes viewCount")
+      .select("title author content publishDate createdAt likes legacyLikesCount viewCount")
       .sort({ publishDate: -1, createdAt: -1 })
       .lean();
 
